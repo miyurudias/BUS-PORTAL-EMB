@@ -3,7 +3,7 @@
   "name": "ඇඹිලිපිටිය බස් සේවා ද්වාරය | Embilipitiya Bus Portal",
   "short_name": "ඇඹිලිපිටිය බස්",
   "description": "ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ නිල බස් රථ කාලසටහන සහ ගාස්තු පද්ධතිය (Embilipitiya Bus Timetable & Fares)",
-  "start_url": "./index.html",
+  "start_url": "./index.php",
   "scope": "./",
   "display": "standalone",
   "display_override": [
@@ -58,28 +58,28 @@
       "name": "03 පරණ පාර (Old Road)",
       "short_name": "03 පරණ පාර",
       "description": "මාර්ග අංක 03 පරණ පාර බස් රථ කාලසටහන",
-      "url": "./index.html?tab=route03",
+      "url": "./index.php?tab=route03",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     },
     {
       "name": "122 අලුත් පාර (New Road)",
       "short_name": "122 අලුත් පාර",
       "description": "මාර්ග අංක 122 අලුත් පාර බස් රථ කාලසටහන",
-      "url": "./index.html?tab=route122",
+      "url": "./index.php?tab=route122",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     },
     {
       "name": "දක්ෂිණ අධිවේගී (Expressway)",
       "short_name": "අධිවේගී",
       "description": "දක්ෂිණ අධිවේගී බස් රථ කාලසටහන (බරවකුඹුක)",
-      "url": "./index.html?tab=expressway",
+      "url": "./index.php?tab=expressway",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     },
     {
       "name": "2026 බස් ගාස්තු (Fares)",
       "short_name": "බස් ගාස්තු",
       "description": "නිල 2026 බස් ගාස්තු සහ කැල්කියුලේටරය",
-      "url": "./index.html?tab=fares",
+      "url": "./index.php?tab=fares",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     }
   ]

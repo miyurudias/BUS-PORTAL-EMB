@@ -1,74 +1,77 @@
-// Embilipitiya Bus Timetable & Dashboard - Core Application Engine with Multi-Accent & Bilingual Support
+// Embilipitiya Bus Timetable & Dashboard - Passenger Portal Engine (PHP + SQLite + Pagination)
 
-// Global State
-let state = {
-  buses: [],
-  fares: [],
+const state = {
   activeTab: 'all',
   searchQuery: '',
   directionFilter: 'all',
   serviceFilter: 'all',
   operatorFilter: 'all',
   sortBy: 'time',
-  editingBusId: null,
+  viewMode: localStorage.getItem('embilipitiya_view_mode') || 'side-by-side',
   theme: localStorage.getItem('theme') || 'dark',
   accent: localStorage.getItem('embilipitiya_accent_color') || 'jade',
   lang: localStorage.getItem('embilipitiya_lang') || 'si',
-  viewMode: localStorage.getItem('embilipitiya_view_mode') || 'side-by-side'
+
+  // Bus pagination state
+  gridPage: 1,
+  depPage: 1,
+  arrPage: 1,
+  perPage: parseInt(localStorage.getItem('embilipitiya_per_page') || '12', 10),
+  lastBusPayload: null,
+
+  // Fares pagination & calculator state
+  faresSearch: '',
+  faresRoute: 'all',
+  faresPage: 1,
+  faresPerPage: 15,
+  lastFaresPayload: null,
+  calculatorFares: []
 };
+
+let busSearchTimer = null;
+let fareSearchTimer = null;
 
 // Initialize App
 document.addEventListener('DOMContentLoaded', () => {
-  loadData();
   applyTheme(state.theme);
   applyAccentColor(state.accent);
-  setLanguage(state.lang, false); // initial load without toast
   initClock();
   setupEventListeners();
   updateViewModeButtons();
-  renderDashboard();
-  renderTabCounts();
-  renderNextBus();
-  renderContent();
-  initFareCalculator();
+
+  // Support PWA shortcut ?tab=...
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialTab = urlParams.get('tab');
+  if (initialTab) {
+    const tabBtn = document.querySelector(`.glass-tab-btn[data-tab="${initialTab}"]`);
+    if (tabBtn) {
+      document.querySelectorAll('.glass-tab-btn').forEach(b => b.classList.remove('active'));
+      tabBtn.classList.add('active');
+      state.activeTab = initialTab;
+    }
+  }
+
+  // Sync per-page select
+  const perPageSel = document.getElementById('perPageSelect');
+  if (perPageSel) {
+    perPageSel.value = String(state.perPage);
+  }
+
+  setLanguage(state.lang, false);
+  loadCalculatorFares();
+  fetchBuses();
+  if (state.activeTab === 'fares') {
+    fetchFares();
+  }
   initPWA();
+
+  // Refresh Next Bus countdown every 60 seconds
+  setInterval(() => {
+    if (state.activeTab !== 'fares') {
+      fetchBuses(false);
+    }
+  }, 60000);
 });
-
-// Load Data from LocalStorage or Fallback to Initial Data
-function loadData() {
-  const savedBuses = localStorage.getItem('embilipitiya_bus_data');
-  const savedFares = localStorage.getItem('embilipitiya_fare_data');
-
-  if (savedBuses) {
-    try {
-      state.buses = JSON.parse(savedBuses);
-    } catch (e) {
-      state.buses = [...INITIAL_BUS_DATA];
-    }
-  } else {
-    state.buses = [...INITIAL_BUS_DATA];
-    saveBuses();
-  }
-
-  if (savedFares) {
-    try {
-      state.fares = JSON.parse(savedFares);
-    } catch (e) {
-      state.fares = [...INITIAL_FARE_DATA];
-    }
-  } else {
-    state.fares = [...INITIAL_FARE_DATA];
-    saveFares();
-  }
-}
-
-function saveBuses() {
-  localStorage.setItem('embilipitiya_bus_data', JSON.stringify(state.buses));
-}
-
-function saveFares() {
-  localStorage.setItem('embilipitiya_fare_data', JSON.stringify(state.fares));
-}
 
 // Digital Clock
 function initClock() {
@@ -86,86 +89,84 @@ function initClock() {
   setInterval(update, 1000);
 }
 
-// Next Bus Finder
-function renderNextBus() {
-  const nextBusTimeEl = document.getElementById('nextBusTime');
-  const nextBusDetailsEl = document.getElementById('nextBusDetails');
-  if (!nextBusTimeEl || !nextBusDetailsEl) return;
-
+// Fetch Buses & Summary from PHP/SQLite API
+async function fetchBuses(showLoader = true) {
+  const container = document.getElementById('timetableContainer');
+  const faresSection = document.getElementById('faresSection');
+  const headerBar = document.getElementById('timetableHeaderBar');
   const t = UI_TRANSLATIONS[state.lang];
-  const now = new Date();
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
 
-  // Filter only departures from Embilipitiya
-  const departures = state.buses.filter(b => b.direction === 'from_embilipitiya');
-  if (departures.length === 0) {
-    nextBusTimeEl.textContent = '--:--';
-    nextBusDetailsEl.textContent = t.nextBusEmpty;
+  if (state.activeTab === 'fares') {
+    if (container) container.style.display = 'none';
+    if (headerBar) headerBar.style.display = 'none';
+    if (faresSection) faresSection.style.display = 'block';
+    fetchFares();
     return;
   }
 
-  // Convert time HH:mm to minutes
-  function toMinutes(timeStr) {
-    if (!timeStr) return 0;
-    const parts = timeStr.trim().split(':');
-    return parseInt(parts[0], 10) * 60 + parseInt(parts[1] || '0', 10);
+  if (faresSection) faresSection.style.display = 'none';
+  if (headerBar) headerBar.style.display = 'flex';
+  if (container) {
+    container.style.display = 'block';
+    if (showLoader && !state.lastBusPayload) {
+      container.innerHTML = `<div class="loading-glass"><i class="fas fa-spinner fa-spin"></i> <span>${escapeHtml(t.loadingData)}</span></div>`;
+    }
   }
 
-  // Find upcoming departures today
-  const sorted = [...departures].sort((a, b) => toMinutes(a.time) - toMinutes(b.time));
-  let nextBus = sorted.find(b => toMinutes(b.time) > currentMinutes);
+  const params = new URLSearchParams({
+    mode: state.viewMode,
+    tab: state.activeTab,
+    direction: state.directionFilter,
+    service: state.serviceFilter,
+    operator: state.operatorFilter,
+    search: state.searchQuery.trim(),
+    sort: state.sortBy,
+    page: String(state.gridPage),
+    limit: String(state.perPage),
+    dep_page: String(state.depPage),
+    arr_page: String(state.arrPage),
+    col_limit: String(Math.max(4, Math.round(state.perPage * 0.75)))
+  });
 
-  // If none left today, next bus is the first one tomorrow
-  let isTomorrow = false;
-  if (!nextBus) {
-    nextBus = sorted[0];
-    isTomorrow = true;
-  }
+  try {
+    const res = await fetch(`api/buses.php?${params.toString()}`, { cache: 'no-store' });
+    const data = await res.json();
+    if (!data.success) {
+      throw new Error(data.error || 'Failed to load bus schedules');
+    }
 
-  if (nextBus) {
-    const dest = translateDynamicText(nextBus.destination, state.lang);
-    const busName = translateDynamicText(nextBus.busName || nextBus.operator, state.lang);
-    nextBusTimeEl.textContent = `${nextBus.time} ${isTomorrow ? t.nextBusTomorrow : ''}`;
-    nextBusDetailsEl.innerHTML = `<strong>${escapeHtml(dest)}</strong> - ${escapeHtml(busName)} (${escapeHtml(nextBus.route || '')})`;
+    state.lastBusPayload = data;
+    renderDashboard(data.stats);
+    renderTabCounts(data.tabCounts);
+    renderNextBus(data.nextBus);
+    renderBusContent(data);
+  } catch (err) {
+    console.error(err);
+    if (container) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <i class="fas fa-exclamation-triangle"></i>
+          <h3>Connection Error</h3>
+          <p>${escapeHtml(err.message)}</p>
+        </div>
+      `;
+    }
   }
 }
 
 // Render Dashboard Stat Counters
-function renderDashboard() {
-  const totalBuses = state.buses.length;
-  const expresswayCount = state.buses.filter(b => b.category === 'expressway').length;
-  const route03Count = state.buses.filter(b => b.category === 'route03').length;
-  const route122Count = state.buses.filter(b => b.category === 'route122').length;
-  const longDistCount = state.buses.filter(b => ['route69', 'southern', 'uvawellassa', 'other'].includes(b.category)).length;
-
-  animateValue('statTotalBuses', totalBuses);
-  animateValue('statExpressway', expresswayCount);
-  animateValue('statRoute03', route03Count);
-  animateValue('statRoute122', route122Count);
-  animateValue('statLongDistance', longDistCount);
-}
-
-function animateValue(id, endValue) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.textContent = endValue;
+function renderDashboard(stats) {
+  if (!stats) return;
+  setText('statTotalBuses', String(stats.total ?? 0));
+  setText('statExpressway', String(stats.expressway ?? 0));
+  setText('statRoute03', String(stats.route03 ?? 0));
+  setText('statRoute122', String(stats.route122 ?? 0));
+  setText('statLongDistance', String(stats.longDistance ?? 0));
 }
 
 // Update Badges on Category Tabs
-function renderTabCounts() {
-  const counts = {
-    all: state.buses.length,
-    route03: state.buses.filter(b => b.category === 'route03').length,
-    route122: state.buses.filter(b => b.category === 'route122').length,
-    expressway: state.buses.filter(b => b.category === 'expressway').length,
-    route69: state.buses.filter(b => b.category === 'route69').length,
-    southern: state.buses.filter(b => b.category === 'southern').length,
-    uvawellassa: state.buses.filter(b => b.category === 'uvawellassa').length,
-    other: state.buses.filter(b => b.category === 'other').length,
-    fares: state.fares.length,
-    booking: state.buses.filter(b => b.bookingPhone || b.bookingLink).length
-  };
-
+function renderTabCounts(counts) {
+  if (!counts) return;
   for (const [key, count] of Object.entries(counts)) {
     const badge = document.querySelector(`[data-tab-count="${key}"]`);
     if (badge) {
@@ -174,92 +175,40 @@ function renderTabCounts() {
   }
 }
 
-// Filter and Sort Logic
-function getFilteredBuses() {
-  return state.buses.filter(bus => {
-    // Category Tab Filter
-    if (state.activeTab === 'booking') {
-      if (!bus.bookingPhone && !bus.bookingLink) return false;
-    } else if (state.activeTab !== 'all') {
-      if (bus.category !== state.activeTab) return false;
-    }
+// Render Next Upcoming Bus
+function renderNextBus(nextBusData) {
+  const nextBusTimeEl = document.getElementById('nextBusTime');
+  const nextBusDetailsEl = document.getElementById('nextBusDetails');
+  if (!nextBusTimeEl || !nextBusDetailsEl) return;
 
-    // Direction Filter
-    if (state.directionFilter !== 'all') {
-      if (bus.direction !== state.directionFilter) return false;
-    }
-
-    // Service Type Filter
-    if (state.serviceFilter !== 'all') {
-      if (bus.serviceType !== state.serviceFilter) return false;
-    }
-
-    // Operator Filter
-    if (state.operatorFilter !== 'all') {
-      if (bus.operator !== state.operatorFilter) return false;
-    }
-
-    // Search Query (Sinhala & English multi-field fuzzy search)
-    if (state.searchQuery.trim()) {
-      const q = state.searchQuery.toLowerCase().trim();
-      const searchable = [
-        bus.time,
-        bus.route,
-        bus.routeName,
-        bus.origin,
-        bus.destination,
-        translateDynamicText(bus.destination, 'en'),
-        bus.busName,
-        bus.busNumber,
-        bus.operator,
-        bus.serviceType,
-        bus.via,
-        translateDynamicText(bus.via, 'en'),
-        bus.notes,
-        bus.bookingPhone
-      ].join(' ').toLowerCase();
-
-      if (!searchable.includes(q)) return false;
-    }
-
-    return true;
-  }).sort((a, b) => {
-    if (state.sortBy === 'time') {
-      return (a.time || '').localeCompare(b.time || '');
-    } else if (state.sortBy === 'destination') {
-      const destA = translateDynamicText(a.destination || '', state.lang);
-      const destB = translateDynamicText(b.destination || '', state.lang);
-      return destA.localeCompare(destB);
-    } else if (state.sortBy === 'route') {
-      return (a.route || '').localeCompare(b.route || '');
-    }
-    return 0;
-  });
-}
-
-// Render Main Content (Supports Side-by-Side Departures vs Arrivals or Unified Grid)
-function renderContent() {
-  const container = document.getElementById('timetableContainer');
-  const faresSection = document.getElementById('faresSection');
-  const resultsCountEl = document.getElementById('resultsCount');
   const t = UI_TRANSLATIONS[state.lang];
-
-  if (state.activeTab === 'fares') {
-    if (container) container.style.display = 'none';
-    if (faresSection) faresSection.style.display = 'block';
-    renderFaresTable();
+  if (!nextBusData || !nextBusData.bus) {
+    nextBusTimeEl.textContent = '--:--';
+    nextBusDetailsEl.textContent = t.nextBusEmpty;
     return;
   }
 
-  if (faresSection) faresSection.style.display = 'none';
-  if (container) container.style.display = 'block';
+  const bus = nextBusData.bus;
+  const dest = translateDynamicText(bus.destination, state.lang);
+  const busName = translateDynamicText(bus.busName || bus.operator, state.lang);
+  nextBusTimeEl.textContent = `${bus.time} ${nextBusData.isTomorrow ? t.nextBusTomorrow : ''}`.trim();
+  nextBusDetailsEl.innerHTML = `<strong>${escapeHtml(dest)}</strong> - ${escapeHtml(busName)} (${escapeHtml(bus.route || '')})`;
+}
 
-  const filtered = getFilteredBuses();
+// Render Paginated Bus Content
+function renderBusContent(data) {
+  const container = document.getElementById('timetableContainer');
+  const resultsCountEl = document.getElementById('resultsCount');
+  const t = UI_TRANSLATIONS[state.lang];
+
+  if (!container || !data) return;
+
+  const totalMatched = data.totalMatched ?? 0;
   if (resultsCountEl) {
-    resultsCountEl.innerHTML = t.resultsFound.replace('{count}', filtered.length);
+    resultsCountEl.innerHTML = t.resultsFound.replace('{count}', totalMatched);
   }
 
-  if (filtered.length === 0) {
+  if (totalMatched === 0) {
     container.innerHTML = `
       <div class="empty-state">
         <i class="fas fa-bus-slash"></i>
@@ -273,122 +222,127 @@ function renderContent() {
     return;
   }
 
-  // Partition by Direction: Departures from Embilipitiya vs Arrivals / Returning to Embilipitiya
-  const departures = filtered.filter(b => b.direction === 'from_embilipitiya');
-  const arrivals = filtered.filter(b => b.direction === 'to_embilipitiya');
+  if (data.mode === 'side-by-side' && data.departures && data.arrivals) {
+    const depItems = data.departures.items || [];
+    const depPag = data.departures.pagination;
+    const arrItems = data.arrivals.items || [];
+    const arrPag = data.arrivals.pagination;
 
-  // Side-by-Side Layout View
-  if (state.viewMode === 'side-by-side') {
-    if (state.directionFilter === 'from_embilipitiya') {
-      // Filtered to Departures only
-      container.innerHTML = `
-        <div class="single-direction-layout">
-          <div class="direction-column dep-column">
-            <div class="direction-column-header dep-col-header">
-              <div class="col-header-left">
-                <div class="col-header-icon dep-icon">
-                  <i class="fas fa-arrow-up"></i>
-                </div>
-                <div>
-                  <h3 class="col-header-title">${escapeHtml(t.departuresColTitle)}</h3>
-                  <p class="col-header-desc">${escapeHtml(t.departuresColSub)}</p>
-                </div>
-              </div>
-              <div class="col-header-badge dep-badge">${departures.length} ${escapeHtml(t.busesCountTag)}</div>
-            </div>
-            <div class="bus-grid">
-              ${departures.map(bus => renderBusCard(bus)).join('')}
-            </div>
-          </div>
-        </div>
-      `;
-    } else if (state.directionFilter === 'to_embilipitiya') {
-      // Filtered to To Embilipitiya only
-      container.innerHTML = `
-        <div class="single-direction-layout">
-          <div class="direction-column arr-column">
-            <div class="direction-column-header arr-col-header">
-              <div class="col-header-left">
-                <div class="col-header-icon arr-icon">
-                  <i class="fas fa-arrow-down"></i>
-                </div>
-                <div>
-                  <h3 class="col-header-title">${escapeHtml(t.arrivalsColTitle)}</h3>
-                  <p class="col-header-desc">${escapeHtml(t.arrivalsColSub)}</p>
-                </div>
-              </div>
-              <div class="col-header-badge arr-badge">${arrivals.length} ${escapeHtml(t.busesCountTag)}</div>
-            </div>
-            <div class="bus-grid">
-              ${arrivals.map(bus => renderBusCard(bus)).join('')}
-            </div>
-          </div>
-        </div>
-      `;
-    } else {
-      // Side-by-Side: Departures on Left, To Embilipitiya on Right
-      container.innerHTML = `
-        <div class="side-by-side-layout">
-          <!-- Left Column: Departures from Embilipitiya -->
-          <div class="direction-column dep-column">
-            <div class="direction-column-header dep-col-header">
-              <div class="col-header-left">
-                <div class="col-header-icon dep-icon">
-                  <i class="fas fa-arrow-up"></i>
-                </div>
-                <div>
-                  <h3 class="col-header-title">${escapeHtml(t.departuresColTitle)}</h3>
-                  <p class="col-header-desc">${escapeHtml(t.departuresColSub)}</p>
-                </div>
-              </div>
-              <div class="col-header-badge dep-badge">${departures.length} ${escapeHtml(t.busesCountTag)}</div>
-            </div>
-            <div class="bus-subgrid">
-              ${departures.length > 0 
-                ? departures.map(bus => renderBusCard(bus)).join('') 
-                : `<div class="empty-column-box"><i class="fas fa-bus"></i><span>${escapeHtml(t.noDeparturesInTab)}</span></div>`}
-            </div>
-          </div>
-
-          <!-- Right Column: To Embilipitiya / Returning Trips -->
-          <div class="direction-column arr-column">
-            <div class="direction-column-header arr-col-header">
-              <div class="col-header-left">
-                <div class="col-header-icon arr-icon">
-                  <i class="fas fa-arrow-down"></i>
-                </div>
-                <div>
-                  <h3 class="col-header-title">${escapeHtml(t.arrivalsColTitle)}</h3>
-                  <p class="col-header-desc">${escapeHtml(t.arrivalsColSub)}</p>
-                </div>
-              </div>
-              <div class="col-header-badge arr-badge">${arrivals.length} ${escapeHtml(t.busesCountTag)}</div>
-            </div>
-            <div class="bus-subgrid">
-              ${arrivals.length > 0 
-                ? arrivals.map(bus => renderBusCard(bus)).join('') 
-                : `<div class="empty-column-box"><i class="fas fa-bus"></i><span>${escapeHtml(t.noArrivalsInTab)}</span></div>`}
-            </div>
-          </div>
-        </div>
-      `;
-    }
-  } else {
-    // Unified Grid Layout
     container.innerHTML = `
-      <div class="bus-grid">
-        ${filtered.map(bus => renderBusCard(bus)).join('')}
+      <div class="side-by-side-layout">
+        <!-- Left Column: Departures from Embilipitiya -->
+        <div class="direction-column dep-column">
+          <div class="direction-column-header dep-col-header">
+            <div class="col-header-left">
+              <div class="col-header-icon dep-icon">
+                <i class="fas fa-arrow-up"></i>
+              </div>
+              <div>
+                <h3 class="col-header-title">${escapeHtml(t.departuresColTitle)}</h3>
+                <p class="col-header-desc">${escapeHtml(t.departuresColSub)}</p>
+              </div>
+            </div>
+            <div class="col-header-badge dep-badge">${depPag.total} ${escapeHtml(t.busesCountTag)}</div>
+          </div>
+          <div class="bus-subgrid">
+            ${depItems.length > 0
+              ? depItems.map(bus => renderBusCard(bus)).join('')
+              : `<div class="empty-column-box"><i class="fas fa-bus"></i><span>${escapeHtml(t.noDeparturesInTab)}</span></div>`}
+          </div>
+          ${renderPaginationHtml(depPag, 'setDepPage', true)}
+        </div>
+
+        <!-- Right Column: To Embilipitiya / Returning Trips -->
+        <div class="direction-column arr-column">
+          <div class="direction-column-header arr-col-header">
+            <div class="col-header-left">
+              <div class="col-header-icon arr-icon">
+                <i class="fas fa-arrow-down"></i>
+              </div>
+              <div>
+                <h3 class="col-header-title">${escapeHtml(t.arrivalsColTitle)}</h3>
+                <p class="col-header-desc">${escapeHtml(t.arrivalsColSub)}</p>
+              </div>
+            </div>
+            <div class="col-header-badge arr-badge">${arrPag.total} ${escapeHtml(t.busesCountTag)}</div>
+          </div>
+          <div class="bus-subgrid">
+            ${arrItems.length > 0
+              ? arrItems.map(bus => renderBusCard(bus)).join('')
+              : `<div class="empty-column-box"><i class="fas fa-bus"></i><span>${escapeHtml(t.noArrivalsInTab)}</span></div>`}
+          </div>
+          ${renderPaginationHtml(arrPag, 'setArrPage', true)}
+        </div>
       </div>
     `;
+    return;
   }
+
+  // Single-direction or Unified Grid
+  const items = data.items || [];
+  const pag = data.pagination;
+
+  if (state.viewMode === 'side-by-side' && state.directionFilter === 'from_embilipitiya') {
+    container.innerHTML = `
+      <div class="single-direction-layout">
+        <div class="direction-column dep-column">
+          <div class="direction-column-header dep-col-header">
+            <div class="col-header-left">
+              <div class="col-header-icon dep-icon"><i class="fas fa-arrow-up"></i></div>
+              <div>
+                <h3 class="col-header-title">${escapeHtml(t.departuresColTitle)}</h3>
+                <p class="col-header-desc">${escapeHtml(t.departuresColSub)}</p>
+              </div>
+            </div>
+            <div class="col-header-badge dep-badge">${pag.total} ${escapeHtml(t.busesCountTag)}</div>
+          </div>
+          <div class="bus-grid">
+            ${items.map(bus => renderBusCard(bus)).join('')}
+          </div>
+          ${renderPaginationHtml(pag, 'setGridPage', false)}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (state.viewMode === 'side-by-side' && state.directionFilter === 'to_embilipitiya') {
+    container.innerHTML = `
+      <div class="single-direction-layout">
+        <div class="direction-column arr-column">
+          <div class="direction-column-header arr-col-header">
+            <div class="col-header-left">
+              <div class="col-header-icon arr-icon"><i class="fas fa-arrow-down"></i></div>
+              <div>
+                <h3 class="col-header-title">${escapeHtml(t.arrivalsColTitle)}</h3>
+                <p class="col-header-desc">${escapeHtml(t.arrivalsColSub)}</p>
+              </div>
+            </div>
+            <div class="col-header-badge arr-badge">${pag.total} ${escapeHtml(t.busesCountTag)}</div>
+          </div>
+          <div class="bus-grid">
+            ${items.map(bus => renderBusCard(bus)).join('')}
+          </div>
+          ${renderPaginationHtml(pag, 'setGridPage', false)}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="bus-grid">
+      ${items.map(bus => renderBusCard(bus)).join('')}
+    </div>
+    ${renderPaginationHtml(pag, 'setGridPage', false)}
+  `;
 }
 
-// Render Single Bus Card with Language Translation
+// Render Single Read-Only Bus Card for Passengers
 function renderBusCard(bus) {
   const t = UI_TRANSLATIONS[state.lang];
   const isEn = state.lang === 'en';
 
-  // Service Type Badge
   let serviceBadge = '';
   if (bus.serviceType === 'Expressway') {
     serviceBadge = `<span class="badge badge-expressway"><i class="fas fa-bolt"></i> ${isEn ? 'Expressway' : 'අධිවේගී'}</span>`;
@@ -400,18 +354,16 @@ function renderBusCard(bus) {
     serviceBadge = `<span class="badge badge-normal"><i class="fas fa-check-circle"></i> ${isEn ? 'Normal' : 'සාමාන්‍ය'}</span>`;
   }
 
-  // Operator Badge
   const operatorBadge = bus.operator === 'SLTB'
     ? `<span class="badge badge-sltb"><i class="fas fa-bus"></i> ${isEn ? 'SLTB' : 'ලංගම'}</span>`
     : `<span class="badge badge-private"><i class="fas fa-user-tie"></i> ${isEn ? 'Private' : 'පෞද්ගලික'}</span>`;
 
-  // Booking buttons
   let bookingHtml = '';
   if (bus.bookingPhone) {
-    const phones = bus.bookingPhone.split('|').map(p => p.trim());
+    const phones = bus.bookingPhone.split('|').map(p => p.trim()).filter(Boolean);
     phones.forEach(phone => {
       bookingHtml += `
-        <a href="tel:${phone.replace(/\s+/g, '')}" class="glass-btn glass-btn-success glass-btn-sm" title="${t.callBtn} / Call">
+        <a href="tel:${escapeHtml(phone.replace(/\s+/g, ''))}" class="glass-btn glass-btn-success glass-btn-sm" title="${escapeHtml(t.callBtn)}">
           <i class="fas fa-phone-alt"></i> ${escapeHtml(phone)}
         </a>
       `;
@@ -425,12 +377,10 @@ function renderBusCard(bus) {
     `;
   }
 
-  // Direction Label
   const directionIcon = bus.direction === 'from_embilipitiya'
-    ? `<span title="${t.dirFrom}" style="color: #34d399;"><i class="fas fa-arrow-up"></i> ${escapeHtml(t.departureTag)}</span>`
-    : `<span title="${t.dirTo}" style="color: var(--theme-primary);"><i class="fas fa-arrow-down"></i> ${escapeHtml(t.arrivalTag)}</span>`;
+    ? `<span title="${escapeHtml(t.dirFrom)}" style="color: #34d399;"><i class="fas fa-arrow-up"></i> ${escapeHtml(t.departureTag)}</span>`
+    : `<span title="${escapeHtml(t.dirTo)}" style="color: var(--theme-primary);"><i class="fas fa-arrow-down"></i> ${escapeHtml(t.arrivalTag)}</span>`;
 
-  // Dynamic Translations for card body
   const destination = translateDynamicText(bus.destination, state.lang);
   const busName = translateDynamicText(bus.busName || 'Service', state.lang);
   const via = translateDynamicText(bus.via, state.lang);
@@ -452,7 +402,6 @@ function renderBusCard(bus) {
 
         <div class="bus-card-body">
           <div class="bus-destination">${escapeHtml(destination)}</div>
-          
           <div class="bus-meta-row">
             ${directionIcon}
             <span>•</span>
@@ -476,56 +425,155 @@ function renderBusCard(bus) {
         </div>
       </div>
 
-      <div class="bus-card-footer">
-        <div class="booking-actions">
-          ${bookingHtml}
+      ${bookingHtml ? `
+        <div class="bus-card-footer">
+          <div class="booking-actions">
+            ${bookingHtml}
+          </div>
         </div>
-        <div class="card-control-btns">
-          <button class="glass-btn glass-btn-sm" onclick="openEditModal('${bus.id}')" title="${t.editBtn}">
-            <i class="fas fa-pen"></i> ${escapeHtml(t.editBtn)}
-          </button>
-          <button class="glass-btn glass-btn-danger glass-btn-sm" onclick="deleteBus('${bus.id}')" title="${t.deleteBtn}">
-            <i class="fas fa-trash-alt"></i>
-          </button>
-        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+// Reusable Glassmorphic Pagination Bar Generator
+function renderPaginationHtml(pag, fnName, compact = false) {
+  if (!pag || pag.total <= 0) return '';
+  const t = UI_TRANSLATIONS[state.lang];
+  const { page, limit, total, totalPages } = pag;
+
+  const from = (page - 1) * limit + 1;
+  const to = Math.min(total, page * limit);
+  const infoText = t.showingRange
+    .replace('{from}', from)
+    .replace('{to}', to)
+    .replace('{total}', total);
+
+  if (totalPages <= 1) {
+    return `<div class="pagination-bar ${compact ? 'pagination-compact' : ''}"><span class="pagination-info">${escapeHtml(infoText)}</span></div>`;
+  }
+
+  const pages = buildPageWindow(page, totalPages, compact ? 1 : 2);
+  const pageButtons = pages.map(p => {
+    if (p === '...') {
+      return `<span class="page-ellipsis">…</span>`;
+    }
+    return `<button class="page-btn ${p === page ? 'active' : ''}" onclick="${fnName}(${p})">${p}</button>`;
+  }).join('');
+
+  return `
+    <div class="pagination-bar ${compact ? 'pagination-compact' : ''}">
+      <div class="pagination-info">${escapeHtml(infoText)}</div>
+      <div class="pagination-controls">
+        <button class="page-btn page-nav-btn" ${page <= 1 ? 'disabled' : ''} onclick="${fnName}(${page - 1})">
+          <i class="fas fa-chevron-left"></i> <span>${escapeHtml(t.prevPage)}</span>
+        </button>
+        ${pageButtons}
+        <button class="page-btn page-nav-btn" ${page >= totalPages ? 'disabled' : ''} onclick="${fnName}(${page + 1})">
+          <span>${escapeHtml(t.nextPage)}</span> <i class="fas fa-chevron-right"></i>
+        </button>
       </div>
     </div>
   `;
 }
 
-// Render Fares Table Section with Language Translation
-function renderFaresTable() {
+function buildPageWindow(current, total, radius = 2) {
+  const result = [];
+  let lastAdded = 0;
+  for (let i = 1; i <= total; i++) {
+    if (i === 1 || i === total || (i >= current - radius && i <= current + radius)) {
+      if (lastAdded && i - lastAdded > 1) {
+        result.push('...');
+      }
+      result.push(i);
+      lastAdded = i;
+    }
+  }
+  return result;
+}
+
+// Pagination Handlers
+window.setGridPage = function(p) {
+  state.gridPage = Math.max(1, p);
+  fetchBuses(false);
+  document.getElementById('timetableHeaderBar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+window.setDepPage = function(p) {
+  state.depPage = Math.max(1, p);
+  fetchBuses(false);
+};
+
+window.setArrPage = function(p) {
+  state.arrPage = Math.max(1, p);
+  fetchBuses(false);
+};
+
+window.setFaresPage = function(p) {
+  state.faresPage = Math.max(1, p);
+  fetchFares();
+  document.getElementById('faresSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+// Fetch & Render Paginated Fares
+async function fetchFares() {
   const tableBody = document.getElementById('faresTableBody');
-  const faresSearchInput = document.getElementById('faresSearchInput');
-  const t = UI_TRANSLATIONS[state.lang];
+  const pagEl = document.getElementById('faresPagination');
   const isEn = state.lang === 'en';
   if (!tableBody) return;
 
-  let query = (faresSearchInput ? faresSearchInput.value : '').toLowerCase().trim();
-
-  const filteredFares = state.fares.filter(f => {
-    if (!query) return true;
-    const segmentTr = translateDynamicText(f.segment, state.lang);
-    return (
-      (f.route || '').toLowerCase().includes(query) ||
-      (f.segment || '').toLowerCase().includes(query) ||
-      segmentTr.toLowerCase().includes(query) ||
-      (f.type || '').toLowerCase().includes(query)
-    );
+  const params = new URLSearchParams({
+    search: state.faresSearch.trim(),
+    route: state.faresRoute,
+    page: String(state.faresPage),
+    limit: String(state.faresPerPage)
   });
 
-  if (filteredFares.length === 0) {
+  try {
+    const res = await fetch(`api/fares.php?${params.toString()}`, { cache: 'no-store' });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || 'Failed to load fares');
+
+    state.lastFaresPayload = data;
+    populateFaresRouteFilter(data.routes || []);
+    renderFaresTable(data);
+  } catch (err) {
+    console.error(err);
+    tableBody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:2rem; color:#f87171;">${escapeHtml(err.message)}</td></tr>`;
+    if (pagEl) pagEl.innerHTML = '';
+  }
+}
+
+function populateFaresRouteFilter(routes) {
+  const sel = document.getElementById('faresRouteFilter');
+  const t = UI_TRANSLATIONS[state.lang];
+  if (!sel) return;
+  const current = state.faresRoute;
+  sel.innerHTML = `<option value="all">${escapeHtml(t.faresAllRoutes)}</option>`
+    + routes.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('');
+  sel.value = routes.includes(current) ? current : 'all';
+}
+
+function renderFaresTable(data) {
+  const tableBody = document.getElementById('faresTableBody');
+  const pagEl = document.getElementById('faresPagination');
+  const isEn = state.lang === 'en';
+  if (!tableBody || !data) return;
+
+  const items = data.items || [];
+  if (items.length === 0) {
     tableBody.innerHTML = `
       <tr>
-        <td colspan="5" style="text-align:center; padding: 2rem; color: var(--text-muted);">
+        <td colspan="4" style="text-align:center; padding: 2rem; color: var(--text-muted);">
           ${isEn ? 'No fare stages found matching your search.' : 'ගැලපෙන ගාස්තු සටහන් හමු නොවීය.'}
         </td>
       </tr>
     `;
+    if (pagEl) pagEl.innerHTML = '';
     return;
   }
 
-  tableBody.innerHTML = filteredFares.map((f, index) => {
+  tableBody.innerHTML = items.map(f => {
     let typeBadge = '';
     if (f.typeCode === 'EX' || f.type === 'Expressway') {
       typeBadge = `<span class="badge badge-expressway">${isEn ? 'Expressway (EX)' : 'අධිවේගී (EX)'}</span>`;
@@ -538,31 +586,42 @@ function renderFaresTable() {
     }
 
     const segmentTr = translateDynamicText(f.segment, state.lang);
-
     return `
       <tr>
         <td style="font-weight: 700; color: var(--theme-primary);">${escapeHtml(f.route)}</td>
         <td style="font-weight: 600;">${escapeHtml(segmentTr)}</td>
         <td>${typeBadge}</td>
         <td class="fare-amount">Rs. ${Number(f.fare).toFixed(2)}</td>
-        <td style="text-align: right;">
-          <button class="glass-btn glass-btn-sm" onclick="editFare(${index})" title="${t.editBtn}">
-            <i class="fas fa-edit"></i>
-          </button>
-        </td>
       </tr>
     `;
   }).join('');
+
+  if (pagEl) {
+    pagEl.innerHTML = renderPaginationHtml(data.pagination, 'setFaresPage', false);
+  }
 }
 
-// Fare Calculator Setup with Language Translation
+// Fare Calculator Data & Setup
+async function loadCalculatorFares() {
+  try {
+    const res = await fetch('api/fares.php?action=calculator', { cache: 'no-store' });
+    const data = await res.json();
+    if (data.success && Array.isArray(data.items)) {
+      state.calculatorFares = data.items;
+      initFareCalculator();
+    }
+  } catch (err) {
+    console.warn('Could not load calculator fares:', err);
+  }
+}
+
 function initFareCalculator() {
   const calcSelect = document.getElementById('calcDestinationSelect');
   const t = UI_TRANSLATIONS[state.lang];
   if (!calcSelect) return;
 
-  // Extract unique destinations
-  const uniqueDestinations = [...new Set(state.fares.map(f => f.segment))].sort();
+  const prevValue = calcSelect.value;
+  const uniqueDestinations = [...new Set(state.calculatorFares.map(f => f.segment))].sort();
 
   calcSelect.innerHTML = `
     <option value="">${escapeHtml(t.calcSelectDefault)}</option>
@@ -572,48 +631,36 @@ function initFareCalculator() {
     }).join('')}
   `;
 
-  calcSelect.addEventListener('change', () => {
-    const selected = calcSelect.value;
-    const normalFareEl = document.getElementById('calcNormalFare');
-    const semiFareEl = document.getElementById('calcSemiFare');
-    const acFareEl = document.getElementById('calcAcFare');
+  if (prevValue && uniqueDestinations.includes(prevValue)) {
+    calcSelect.value = prevValue;
+    updateCalculatorDisplay(prevValue);
+  }
 
-    if (!selected) {
-      if (normalFareEl) normalFareEl.textContent = 'Rs. 0.00';
-      if (semiFareEl) semiFareEl.textContent = 'Rs. 0.00';
-      if (acFareEl) acFareEl.textContent = 'Rs. 0.00';
-      return;
-    }
-
-    const matches = state.fares.filter(f => f.segment === selected);
-    const normal = matches.find(f => f.typeCode === 'N' || f.type === 'Normal');
-    const semi = matches.find(f => f.typeCode === 'S' || f.type === 'Semi-Luxury');
-    const ac = matches.find(f => f.typeCode === 'A/C' || f.typeCode === 'EX' || f.type === 'Luxury' || f.type === 'Expressway');
-
-    if (normalFareEl) normalFareEl.textContent = normal ? `Rs. ${Number(normal.fare).toFixed(2)}` : t.naText;
-    if (semiFareEl) semiFareEl.textContent = semi ? `Rs. ${Number(semi.fare).toFixed(2)}` : t.naText;
-    if (acFareEl) acFareEl.textContent = ac ? `Rs. ${Number(ac.fare).toFixed(2)}` : t.naText;
-  });
+  calcSelect.onchange = () => updateCalculatorDisplay(calcSelect.value);
 }
 
-// Edit Single Fare Stage
-window.editFare = function(index) {
-  const fareItem = state.fares[index];
+function updateCalculatorDisplay(selected) {
   const t = UI_TRANSLATIONS[state.lang];
-  if (!fareItem) return;
+  const normalFareEl = document.getElementById('calcNormalFare');
+  const semiFareEl = document.getElementById('calcSemiFare');
+  const acFareEl = document.getElementById('calcAcFare');
 
-  const segmentDisplay = translateDynamicText(fareItem.segment, state.lang);
-  const promptMsg = t.promptFareChange.replace('{segment}', segmentDisplay);
-  const newAmount = prompt(promptMsg, fareItem.fare);
-
-  if (newAmount !== null && !isNaN(parseFloat(newAmount))) {
-    fareItem.fare = parseFloat(newAmount);
-    saveFares();
-    renderFaresTable();
-    initFareCalculator();
-    showToast(t.toastFareUpdated, 'success');
+  if (!selected) {
+    if (normalFareEl) normalFareEl.textContent = 'Rs. 0.00';
+    if (semiFareEl) semiFareEl.textContent = 'Rs. 0.00';
+    if (acFareEl) acFareEl.textContent = 'Rs. 0.00';
+    return;
   }
-};
+
+  const matches = state.calculatorFares.filter(f => f.segment === selected);
+  const normal = matches.find(f => f.typeCode === 'N' || f.type === 'Normal');
+  const semi = matches.find(f => f.typeCode === 'S' || f.type === 'Semi-Luxury');
+  const ac = matches.find(f => f.typeCode === 'A/C' || f.typeCode === 'EX' || f.type === 'Luxury' || f.type === 'Expressway');
+
+  if (normalFareEl) normalFareEl.textContent = normal ? `Rs. ${Number(normal.fare).toFixed(2)}` : t.naText;
+  if (semiFareEl) semiFareEl.textContent = semi ? `Rs. ${Number(semi.fare).toFixed(2)}` : t.naText;
+  if (acFareEl) acFareEl.textContent = ac ? `Rs. ${Number(ac.fare).toFixed(2)}` : t.naText;
+}
 
 // Language Switching Function
 window.setLanguage = function(lang, showNotification = true) {
@@ -621,27 +668,23 @@ window.setLanguage = function(lang, showNotification = true) {
   localStorage.setItem('embilipitiya_lang', lang);
   document.documentElement.setAttribute('lang', lang);
 
-  // Update Language Switcher UI Buttons
   const btnSi = document.getElementById('langBtnSi');
   const btnEn = document.getElementById('langBtnEn');
   if (btnSi && btnEn) {
-    if (lang === 'si') {
-      btnSi.classList.add('active');
-      btnEn.classList.remove('active');
-    } else {
-      btnEn.classList.add('active');
-      btnSi.classList.remove('active');
-    }
+    btnSi.classList.toggle('active', lang === 'si');
+    btnEn.classList.toggle('active', lang === 'en');
   }
 
-  // Update Static UI Texts
   applyLanguageUI();
 
-  // Re-render Components
-  renderDashboard();
-  renderTabCounts();
-  renderNextBus();
-  renderContent();
+  if (state.lastBusPayload) {
+    renderNextBus(state.lastBusPayload.nextBus);
+    renderBusContent(state.lastBusPayload);
+  }
+  if (state.lastFaresPayload) {
+    populateFaresRouteFilter(state.lastFaresPayload.routes || []);
+    renderFaresTable(state.lastFaresPayload);
+  }
   initFareCalculator();
 
   if (showNotification) {
@@ -649,19 +692,18 @@ window.setLanguage = function(lang, showNotification = true) {
   }
 };
 
-// Apply Translations to All Static DOM Elements
 function applyLanguageUI() {
   const t = UI_TRANSLATIONS[state.lang];
 
-  // Header & Brand
   setText('brandTitle', t.appTitle);
   setText('brandSubtitle', `<i class="fas fa-map-marker-alt" style="color: #f87171;"></i> <span>${escapeHtml(t.appSubtitle)}</span>`, true);
   setText('colorPickerMenuTitle', t.colorPickerTitle);
   setText('installAppBtnText', t.installAppBtn);
-  setText('addBusBtnText', t.addBusBtn);
-  setText('exportBtnText', t.exportBtn);
-  setText('importBtnText', t.importBtn);
-  setText('resetBtnText', t.resetBtn);
+  setText('staffLoginBtnText', t.staffLoginBtn);
+  setText('adminPanelBtnText', t.adminPanelBtn);
+  setText('logoutBtnText', t.logoutBtn);
+  setText('passengerViewBadgeText', t.passengerViewNotice);
+  setText('perPageLabelText', t.perPageLabel);
 
   // Dashboard Stat Labels
   setText('statTotalLabel', t.statTotalBuses);
@@ -702,8 +744,6 @@ function applyLanguageUI() {
   setText('expresswayColomboLabel', t.colomboFareLabel);
 
   setText('noticeText', t.noticeText, true);
-
-  // Next Bus Label
   setText('nextBusLabelText', t.nextBusLabel);
 
   // Tabs
@@ -722,8 +762,6 @@ function applyLanguageUI() {
   const sInput = document.getElementById('searchInput');
   if (sInput) sInput.placeholder = t.searchPlaceholder;
   setText('resetFiltersBtnText', t.resetFiltersBtn);
-
-  // View Mode Switcher
   setText('viewSideText', t.viewModeSide);
   setText('viewGridText', t.viewModeGrid);
 
@@ -732,13 +770,11 @@ function applyLanguageUI() {
   setText('filterOperatorLabel', `<i class="fas fa-building"></i> ${t.filterOperatorLabel}`, true);
   setText('filterSortLabel', `<i class="fas fa-sort"></i> ${t.filterSortLabel}`, true);
 
-  // Select Options Translation
   updateSelectOptions('directionFilterSelect', [
     { value: 'all', label: t.dirAll },
     { value: 'from_embilipitiya', label: t.dirFrom },
     { value: 'to_embilipitiya', label: t.dirTo }
   ]);
-
   updateSelectOptions('serviceFilterSelect', [
     { value: 'all', label: t.srvAll },
     { value: 'Normal', label: t.srvNormal },
@@ -746,13 +782,11 @@ function applyLanguageUI() {
     { value: 'Luxury', label: t.srvLuxury },
     { value: 'Expressway', label: t.srvExpressway }
   ]);
-
   updateSelectOptions('operatorFilterSelect', [
     { value: 'all', label: t.oprAll },
     { value: 'SLTB', label: t.oprSLTB },
     { value: 'Private', label: t.oprPrivate }
   ]);
-
   updateSelectOptions('sortSelect', [
     { value: 'time', label: t.sortByTime },
     { value: 'destination', label: t.sortByDestination },
@@ -774,27 +808,6 @@ function applyLanguageUI() {
   setText('thSegmentText', t.thSegment);
   setText('thServiceText', t.thService);
   setText('thFareText', t.thFare);
-  setText('thActionsText', t.thActions);
-
-  // Modal Labels
-  setText('modalTitle', `<i class="fas fa-bus"></i> ${state.editingBusId ? t.modalEditTitle : t.modalAddTitle}`, true);
-  setText('lblFormTime', `<i class="far fa-clock"></i> ${t.lblTime}`, true);
-  setText('lblFormRoute', `<i class="fas fa-route"></i> ${t.lblRouteNo}`, true);
-  setText('lblFormCategory', t.lblCategory);
-  setText('lblFormDirection', t.lblDirection);
-  setText('lblFormOrigin', t.lblOrigin);
-  setText('lblFormDestination', t.lblDestination);
-  setText('lblFormBusName', t.lblBusName);
-  setText('lblFormBusNumber', t.lblBusNumber);
-  setText('lblFormOperator', t.lblOperator);
-  setText('lblFormServiceType', t.lblServiceType);
-  setText('lblFormFullRoute', t.lblFullRoute);
-  setText('lblFormVia', t.lblVia);
-  setText('lblFormBookingPhone', `<i class="fas fa-phone"></i> ${t.lblBookingPhone}`, true);
-  setText('lblFormBookingLink', `<i class="fas fa-link"></i> ${t.lblBookingLink}`, true);
-  setText('lblFormNotes', `<i class="fas fa-sticky-note"></i> ${t.lblNotes}`, true);
-  setText('btnCancelText', t.btnCancel);
-  setText('btnSaveText', t.btnSave);
 
   // Footer
   setText('footerLine1', t.footerLine1);
@@ -822,19 +835,14 @@ function applyAccentColor(accent) {
   document.documentElement.setAttribute('data-accent', accent);
   localStorage.setItem('embilipitiya_accent_color', accent);
 
-  // Update active status in color menu
   document.querySelectorAll('.color-option-item').forEach(item => {
-    if (item.getAttribute('data-color') === accent) {
-      item.classList.add('active');
-    } else {
-      item.classList.remove('active');
-    }
+    item.classList.toggle('active', item.getAttribute('data-color') === accent);
   });
 }
 
 window.setAccentColor = function(color) {
   applyAccentColor(color);
-  toggleColorPicker(false); // close menu
+  toggleColorPicker(false);
   const msg = state.lang === 'si'
     ? `තේමා වර්ණය (${color.toUpperCase()}) සාර්ථකව වෙනස් කරන ලදී`
     : `Theme color updated to ${color.toUpperCase()}`;
@@ -850,20 +858,15 @@ window.toggleColorPicker = function(arg) {
   if (!menu) return;
 
   if (typeof arg === 'boolean') {
-    if (arg) {
-      menu.classList.add('active');
-      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
-    } else {
-      menu.classList.remove('active');
-      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
-    }
+    menu.classList.toggle('active', arg);
+    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', arg ? 'true' : 'false');
   } else {
     const isNowActive = menu.classList.toggle('active');
     if (toggleBtn) toggleBtn.setAttribute('aria-expanded', isNowActive ? 'true' : 'false');
   }
 };
 
-// Theme Switching (Dark / Light)
+// Dark / Light Theme Switching
 function applyTheme(theme) {
   state.theme = theme;
   document.documentElement.setAttribute('data-theme', theme);
@@ -878,161 +881,28 @@ window.toggleTheme = function() {
   applyTheme(state.theme === 'dark' ? 'light' : 'dark');
 };
 
-// View Mode Switching (Side-by-Side vs Unified Grid)
+// View Mode Switching
 function updateViewModeButtons() {
   const btnSide = document.getElementById('viewBtnSide');
   const btnGrid = document.getElementById('viewBtnGrid');
   if (btnSide && btnGrid) {
-    if (state.viewMode === 'side-by-side') {
-      btnSide.classList.add('active');
-      btnGrid.classList.remove('active');
-    } else {
-      btnGrid.classList.add('active');
-      btnSide.classList.remove('active');
-    }
+    btnSide.classList.toggle('active', state.viewMode === 'side-by-side');
+    btnGrid.classList.toggle('active', state.viewMode !== 'side-by-side');
   }
 }
 
 window.setViewMode = function(mode) {
   state.viewMode = mode;
+  state.gridPage = 1;
+  state.depPage = 1;
+  state.arrPage = 1;
   localStorage.setItem('embilipitiya_view_mode', mode);
   updateViewModeButtons();
-  renderContent();
+  fetchBuses(false);
   const msg = mode === 'side-by-side'
     ? (state.lang === 'si' ? 'දෙපස සැසඳීමේ පෙනුම සක්‍රියයි (Side-by-Side)' : 'Side-by-Side view enabled')
     : (state.lang === 'si' ? 'තනි ජාලක පෙනුම සක්‍රියයි (Unified Grid)' : 'Unified Grid view enabled');
   showToast(msg, 'info');
-};
-
-// CRUD: Open Add/Edit Modal
-window.openAddModal = function() {
-  const t = UI_TRANSLATIONS[state.lang];
-  state.editingBusId = null;
-  document.getElementById('modalTitle').innerHTML = `<i class="fas fa-plus-circle"></i> ${escapeHtml(t.modalAddTitle)}`;
-  document.getElementById('busForm').reset();
-  document.getElementById('formBusId').value = '';
-  document.getElementById('busModal').classList.add('active');
-};
-
-window.openEditModal = function(id) {
-  const bus = state.buses.find(b => b.id === id);
-  const t = UI_TRANSLATIONS[state.lang];
-  if (!bus) return;
-
-  state.editingBusId = id;
-  document.getElementById('modalTitle').innerHTML = `<i class="fas fa-edit"></i> ${escapeHtml(t.modalEditTitle)}`;
-  
-  document.getElementById('formBusId').value = bus.id;
-  document.getElementById('formTime').value = bus.time || '';
-  document.getElementById('formRoute').value = bus.route || '';
-  document.getElementById('formRouteName').value = bus.routeName || '';
-  document.getElementById('formCategory').value = bus.category || 'route03';
-  document.getElementById('formDirection').value = bus.direction || 'from_embilipitiya';
-  document.getElementById('formOrigin').value = bus.origin || '';
-  document.getElementById('formDestination').value = bus.destination || '';
-  document.getElementById('formBusName').value = bus.busName || '';
-  document.getElementById('formBusNumber').value = bus.busNumber || '';
-  document.getElementById('formOperator').value = bus.operator || 'Private';
-  document.getElementById('formServiceType').value = bus.serviceType || 'Normal';
-  document.getElementById('formVia').value = bus.via || '';
-  document.getElementById('formNotes').value = bus.notes || '';
-  document.getElementById('formBookingPhone').value = bus.bookingPhone || '';
-  document.getElementById('formBookingLink').value = bus.bookingLink || '';
-
-  document.getElementById('busModal').classList.add('active');
-};
-
-window.closeModal = function() {
-  document.getElementById('busModal').classList.remove('active');
-  state.editingBusId = null;
-};
-
-// Save Bus Form (Insert or Update)
-function handleBusFormSubmit(e) {
-  e.preventDefault();
-  const t = UI_TRANSLATIONS[state.lang];
-
-  const id = state.editingBusId || 'bus-' + Date.now();
-  const newBus = {
-    id,
-    time: document.getElementById('formTime').value.trim(),
-    route: document.getElementById('formRoute').value.trim(),
-    routeName: document.getElementById('formRouteName').value.trim(),
-    category: document.getElementById('formCategory').value,
-    direction: document.getElementById('formDirection').value,
-    origin: document.getElementById('formOrigin').value.trim(),
-    destination: document.getElementById('formDestination').value.trim(),
-    busName: document.getElementById('formBusName').value.trim(),
-    busNumber: document.getElementById('formBusNumber').value.trim(),
-    operator: document.getElementById('formOperator').value,
-    serviceType: document.getElementById('formServiceType').value,
-    via: document.getElementById('formVia').value.trim(),
-    notes: document.getElementById('formNotes').value.trim(),
-    bookingPhone: document.getElementById('formBookingPhone').value.trim(),
-    bookingLink: document.getElementById('formBookingLink').value.trim()
-  };
-
-  if (!newBus.time || !newBus.destination) {
-    showToast(state.lang === 'si' ? 'කරුණාකර වේලාව සහ ගමනාන්තය ඇතුළත් කරන්න' : 'Please provide departure time and destination', 'warning');
-    return;
-  }
-
-  if (state.editingBusId) {
-    const idx = state.buses.findIndex(b => b.id === state.editingBusId);
-    if (idx !== -1) {
-      state.buses[idx] = newBus;
-      showToast(t.toastBusUpdated, 'success');
-    }
-  } else {
-    state.buses.push(newBus);
-    showToast(t.toastBusAdded, 'success');
-  }
-
-  saveBuses();
-  closeModal();
-  renderDashboard();
-  renderTabCounts();
-  renderNextBus();
-  renderContent();
-}
-
-// Delete Bus
-window.deleteBus = function(id) {
-  const bus = state.buses.find(b => b.id === id);
-  const t = UI_TRANSLATIONS[state.lang];
-  if (!bus) return;
-
-  const dest = translateDynamicText(bus.destination, state.lang);
-  const confirmMsg = t.confirmDelete.replace('{time}', bus.time).replace('{destination}', dest);
-
-  if (confirm(confirmMsg)) {
-    state.buses = state.buses.filter(b => b.id !== id);
-    saveBuses();
-    renderDashboard();
-    renderTabCounts();
-    renderNextBus();
-    renderContent();
-    showToast(t.toastBusDeleted, 'info');
-  }
-};
-
-// Reset to Default Factory Data
-window.resetToDefault = function() {
-  const t = UI_TRANSLATIONS[state.lang];
-  if (confirm(t.confirmReset)) {
-    localStorage.removeItem('embilipitiya_bus_data');
-    localStorage.removeItem('embilipitiya_fare_data');
-    state.buses = [...INITIAL_BUS_DATA];
-    state.fares = [...INITIAL_FARE_DATA];
-    saveBuses();
-    saveFares();
-    renderDashboard();
-    renderTabCounts();
-    renderNextBus();
-    renderContent();
-    initFareCalculator();
-    showToast(t.toastResetSuccess, 'success');
-  }
 };
 
 // Reset Filters
@@ -1043,96 +913,29 @@ window.resetFilters = function() {
   state.serviceFilter = 'all';
   state.operatorFilter = 'all';
   state.sortBy = 'time';
+  state.gridPage = 1;
+  state.depPage = 1;
+  state.arrPage = 1;
 
   const sInput = document.getElementById('searchInput');
   if (sInput) sInput.value = '';
-
   const dSelect = document.getElementById('directionFilterSelect');
   if (dSelect) dSelect.value = 'all';
-
   const sSelect = document.getElementById('serviceFilterSelect');
   if (sSelect) sSelect.value = 'all';
-
   const oSelect = document.getElementById('operatorFilterSelect');
   if (oSelect) oSelect.value = 'all';
-
   const sortSelect = document.getElementById('sortSelect');
   if (sortSelect) sortSelect.value = 'time';
 
-  renderContent();
+  fetchBuses(false);
   showToast(t.toastFiltersReset, 'info');
 };
 
-// Export to JSON Backup File
-window.exportData = function() {
-  const t = UI_TRANSLATIONS[state.lang];
-  const backup = {
-    exportedAt: new Date().toISOString(),
-    buses: state.buses,
-    fares: state.fares
-  };
-  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backup, null, 2));
-  const downloadAnchor = document.createElement('a');
-  downloadAnchor.setAttribute("href", dataStr);
-  downloadAnchor.setAttribute("download", `embilipitiya_bus_timetable_${new Date().toISOString().slice(0, 10)}.json`);
-  document.body.appendChild(downloadAnchor);
-  downloadAnchor.click();
-  downloadAnchor.remove();
-  showToast(t.toastExportSuccess, 'success');
-};
-
-// Import from JSON Backup File
-window.importData = function() {
-  const fileInput = document.getElementById('jsonFileInput');
-  if (fileInput) fileInput.click();
-};
-
-function handleFileImport(e) {
-  const t = UI_TRANSLATIONS[state.lang];
-  const file = e.target.files[0];
-  if (!file) return;
-
-  const reader = new FileReader();
-  reader.onload = function(event) {
-    try {
-      const data = JSON.parse(event.target.result);
-      if (data && Array.isArray(data.buses)) {
-        state.buses = data.buses;
-        if (Array.isArray(data.fares)) {
-          state.fares = data.fares;
-        }
-        saveBuses();
-        saveFares();
-        renderDashboard();
-        renderTabCounts();
-        renderNextBus();
-        renderContent();
-        initFareCalculator();
-        showToast(t.toastImportSuccess, 'success');
-      } else if (Array.isArray(data)) {
-        state.buses = data;
-        saveBuses();
-        renderDashboard();
-        renderTabCounts();
-        renderNextBus();
-        renderContent();
-        showToast(t.toastImportSuccess, 'success');
-      } else {
-        throw new Error(state.lang === 'si' ? 'අවලංගු JSON ආකෘතියකි' : 'Invalid JSON file structure');
-      }
-    } catch (err) {
-      alert('Import failed: ' + err.message);
-    }
-  };
-  reader.readAsText(file);
-}
-
-// Print Timetable
 window.printTimetable = function() {
   window.print();
 };
 
-// Toast Notifications System
 function showToast(message, type = 'info') {
   const container = document.getElementById('toastContainer');
   if (!container) return;
@@ -1155,42 +958,80 @@ function showToast(message, type = 'info') {
   }, 3500);
 }
 
-// Setup Event Listeners
 function setupEventListeners() {
-  // Category Tab Clicks
   const tabs = document.querySelectorAll('.glass-tab-btn');
   tabs.forEach(tab => {
     tab.addEventListener('click', () => {
       tabs.forEach(t => t.classList.remove('active'));
       tab.classList.add('active');
       state.activeTab = tab.getAttribute('data-tab');
-      renderContent();
+      state.gridPage = 1;
+      state.depPage = 1;
+      state.arrPage = 1;
+      fetchBuses(true);
     });
   });
 
-  // Search Input
   const searchInput = document.getElementById('searchInput');
   if (searchInput) {
     searchInput.addEventListener('input', (e) => {
       state.searchQuery = e.target.value;
-      renderContent();
+      state.gridPage = 1;
+      state.depPage = 1;
+      state.arrPage = 1;
+      clearTimeout(busSearchTimer);
+      busSearchTimer = setTimeout(() => fetchBuses(false), 250);
     });
   }
 
-  // Fares Search Input
+  const perPageSelect = document.getElementById('perPageSelect');
+  if (perPageSelect) {
+    perPageSelect.addEventListener('change', (e) => {
+      state.perPage = parseInt(e.target.value, 10) || 12;
+      localStorage.setItem('embilipitiya_per_page', String(state.perPage));
+      state.gridPage = 1;
+      state.depPage = 1;
+      state.arrPage = 1;
+      fetchBuses(false);
+    });
+  }
+
   const faresSearch = document.getElementById('faresSearchInput');
   if (faresSearch) {
-    faresSearch.addEventListener('input', () => {
-      renderFaresTable();
+    faresSearch.addEventListener('input', (e) => {
+      state.faresSearch = e.target.value;
+      state.faresPage = 1;
+      clearTimeout(fareSearchTimer);
+      fareSearchTimer = setTimeout(() => fetchFares(), 250);
     });
   }
 
-  // Filter Selects
+  const faresRouteFilter = document.getElementById('faresRouteFilter');
+  if (faresRouteFilter) {
+    faresRouteFilter.addEventListener('change', (e) => {
+      state.faresRoute = e.target.value;
+      state.faresPage = 1;
+      fetchFares();
+    });
+  }
+
+  const faresPerPageSelect = document.getElementById('faresPerPageSelect');
+  if (faresPerPageSelect) {
+    faresPerPageSelect.addEventListener('change', (e) => {
+      state.faresPerPage = parseInt(e.target.value, 10) || 15;
+      state.faresPage = 1;
+      fetchFares();
+    });
+  }
+
   const dirSelect = document.getElementById('directionFilterSelect');
   if (dirSelect) {
     dirSelect.addEventListener('change', (e) => {
       state.directionFilter = e.target.value;
-      renderContent();
+      state.gridPage = 1;
+      state.depPage = 1;
+      state.arrPage = 1;
+      fetchBuses(false);
     });
   }
 
@@ -1198,7 +1039,10 @@ function setupEventListeners() {
   if (srvSelect) {
     srvSelect.addEventListener('change', (e) => {
       state.serviceFilter = e.target.value;
-      renderContent();
+      state.gridPage = 1;
+      state.depPage = 1;
+      state.arrPage = 1;
+      fetchBuses(false);
     });
   }
 
@@ -1206,7 +1050,10 @@ function setupEventListeners() {
   if (oprSelect) {
     oprSelect.addEventListener('change', (e) => {
       state.operatorFilter = e.target.value;
-      renderContent();
+      state.gridPage = 1;
+      state.depPage = 1;
+      state.arrPage = 1;
+      fetchBuses(false);
     });
   }
 
@@ -1214,31 +1061,13 @@ function setupEventListeners() {
   if (sortSelect) {
     sortSelect.addEventListener('change', (e) => {
       state.sortBy = e.target.value;
-      renderContent();
+      state.gridPage = 1;
+      state.depPage = 1;
+      state.arrPage = 1;
+      fetchBuses(false);
     });
   }
 
-  // Bus Form Submit
-  const busForm = document.getElementById('busForm');
-  if (busForm) {
-    busForm.addEventListener('submit', handleBusFormSubmit);
-  }
-
-  // File Import Change
-  const fileInput = document.getElementById('jsonFileInput');
-  if (fileInput) {
-    fileInput.addEventListener('change', handleFileImport);
-  }
-
-  // Modal Backdrop Click to close
-  const modalOverlay = document.getElementById('busModal');
-  if (modalOverlay) {
-    modalOverlay.addEventListener('click', (e) => {
-      if (e.target === modalOverlay) closeModal();
-    });
-  }
-
-  // Close color picker menu when clicking outside
   document.addEventListener('click', (e) => {
     const dropdown = document.querySelector('.color-picker-dropdown');
     if (dropdown && !dropdown.contains(e.target)) {
@@ -1247,7 +1076,6 @@ function setupEventListeners() {
   });
 }
 
-// Security Helper to Prevent XSS
 function escapeHtml(str) {
   if (str === null || str === undefined) return '';
   return String(str)
@@ -1259,52 +1087,37 @@ function escapeHtml(str) {
 }
 
 // ==========================================================================
-// Progressive Web App (PWA) & Mobile Installation Engine
+// Progressive Web App (PWA)
 // ==========================================================================
-
 let deferredInstallPrompt = null;
 
 function initPWA() {
-  // Register Service Worker for offline capability
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js')
-        .then((reg) => {
-          console.log('[PWA] Service Worker registered successfully:', reg.scope);
-        })
-        .catch((err) => {
-          console.warn('[PWA] Service Worker registration failed:', err);
-        });
+      navigator.serviceWorker.register('./sw.js').catch((err) => {
+        console.warn('[PWA] Service Worker registration failed:', err);
+      });
     });
   }
 
-  // Intercept beforeinstallprompt for custom install UX
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
-
     const installBtn = document.getElementById('installAppBtn');
-    if (installBtn) {
-      installBtn.style.display = 'inline-flex';
-    }
+    if (installBtn) installBtn.style.display = 'inline-flex';
   });
 
-  // App Installed Event
   window.addEventListener('appinstalled', () => {
     deferredInstallPrompt = null;
     const installBtn = document.getElementById('installAppBtn');
-    if (installBtn) {
-      installBtn.style.display = 'none';
-    }
+    if (installBtn) installBtn.style.display = 'none';
     const t = UI_TRANSLATIONS[state.lang];
     showToast(t.toastAppInstalled, 'success');
   });
 }
 
-// User Action to trigger Install Prompt
 window.triggerAppInstall = function() {
   const t = UI_TRANSLATIONS[state.lang];
-
   if (deferredInstallPrompt) {
     deferredInstallPrompt.prompt();
     deferredInstallPrompt.userChoice.then((choiceResult) => {
@@ -1316,18 +1129,15 @@ window.triggerAppInstall = function() {
       if (installBtn) installBtn.style.display = 'none';
     });
   } else {
-    // If browser doesn't support beforeinstallprompt or is iOS
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
     if (isIOS) {
-      const msg = state.lang === 'si'
+      alert(state.lang === 'si'
         ? "iPhone / iPad වලදී:\n1. Safari බ්‍රවුසරයේ 'Share' බොත්තම ඔබන්න.\n2. ඉන්පසු 'Add to Home Screen' තෝරා Install කරගන්න."
-        : "On iPhone / iPad:\n1. Tap the 'Share' icon in Safari.\n2. Tap 'Add to Home Screen' to install.";
-      alert(msg);
+        : "On iPhone / iPad:\n1. Tap 'Share' in Safari.\n2. Tap 'Add to Home Screen'.");
     } else {
-      const msg = state.lang === 'si'
-        ? "ඇප් එක ස්ථාපනය කිරීමට බ්‍රවුසර මෙනුවෙන් (⋮) 'Install App' හෝ 'Add to Home Screen' තෝරන්න."
-        : "To install, tap the browser menu (⋮) and select 'Install App' or 'Add to Home Screen'.";
-      showToast(msg, 'info');
+      showToast(state.lang === 'si'
+        ? "ඇප් එක ස්ථාපනය කිරීමට බ්‍රවුසර මෙනුවෙන් (⋮) 'Install App' තෝරන්න."
+        : "Tap the browser menu (⋮) and select 'Install App'.", 'info');
     }
   }
 };

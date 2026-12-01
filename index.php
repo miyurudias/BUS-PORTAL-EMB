@@ -1,18 +1,22 @@
+<?php
+require_once __DIR__ . '/includes/auth.php';
+$loggedUser = currentUser();
+?>
 <!DOCTYPE html>
 <html lang="si" data-theme="dark" data-accent="jade">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ඇඹිලිපිටිය බස් සේවා ද්වාරය | Embilipitiya Bus Timetable & Dashboard</title>
-  
+  <title>ඇඹිලිපිටිය බස් සේවා ද්වාරය | Embilipitiya Bus Timetable &amp; Dashboard</title>
+
   <!-- Google Fonts: Inter & Noto Sans Sinhala -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Sinhala:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  
+
   <!-- Font Awesome 6 Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  
+
   <!-- Custom Glassmorphic Styles -->
   <link rel="stylesheet" href="styles.css">
 
@@ -108,36 +112,32 @@
           <span id="installAppBtnText">App එක ගන්න (Install)</span>
         </button>
 
-        <!-- Add Bus Button -->
-        <button class="glass-btn glass-btn-primary" onclick="openAddModal()">
-          <i class="fas fa-plus-circle"></i>
-          <span id="addBusBtnText">නව බස් රථයක් එක්කරන්න</span>
-        </button>
-
-        <!-- Export / Import / Reset / Theme -->
-        <button class="glass-btn" onclick="exportData()" title="දත්ත Backup (JSON) බාගත කරන්න">
-          <i class="fas fa-file-export"></i>
-          <span id="exportBtnText">Export</span>
-        </button>
-
-        <button class="glass-btn" onclick="importData()" title="දත්ත ගොනුවක් ආයාත කරන්න">
-          <i class="fas fa-file-import"></i>
-          <span id="importBtnText">Import</span>
-        </button>
-        <input type="file" id="jsonFileInput" accept=".json" style="display: none;">
-
-        <button class="glass-btn glass-btn-danger" onclick="resetToDefault()" title="මුල් නිල දත්ත වලට යළි සකසන්න">
-          <i class="fas fa-history"></i>
-          <span id="resetBtnText">Reset</span>
-        </button>
-
+        <!-- Print -->
         <button class="glass-btn" onclick="printTimetable()" title="කාලසටහන මුද්‍රණය කරන්න (Print)">
           <i class="fas fa-print"></i>
         </button>
 
+        <!-- Light/Dark Theme Toggle -->
         <button class="glass-btn glass-btn-icon" id="themeToggleBtn" onclick="toggleTheme()" title="තේමාව මාරු කරන්න">
           <i class="fas fa-sun"></i>
         </button>
+
+        <!-- Staff Auth Navigation -->
+        <?php if ($loggedUser !== null): ?>
+          <a href="admin.php" class="glass-btn glass-btn-primary" title="පාලන පුවරුව / Admin Panel">
+            <i class="fas fa-user-shield"></i>
+            <span id="adminPanelBtnText">පාලන පුවරුව (Admin)</span>
+          </a>
+          <a href="logout.php" class="glass-btn glass-btn-danger" title="පිටවීම / Logout">
+            <i class="fas fa-sign-out-alt"></i>
+            <span id="logoutBtnText">පිටවීම</span>
+          </a>
+        <?php else: ?>
+          <a href="login.php" class="glass-btn glass-btn-primary" title="සේවක පිවිසුම / Employee Login">
+            <i class="fas fa-user-lock"></i>
+            <span id="staffLoginBtnText">සේවක පිවිසුම</span>
+          </a>
+        <?php endif; ?>
       </div>
     </header>
 
@@ -385,7 +385,7 @@
         <!-- Operator Filter -->
         <span class="filter-label" id="filterOperatorLabel"><i class="fas fa-building"></i> ක්‍රියාකරු:</span>
         <select id="operatorFilterSelect" class="glass-select">
-          <option value="all">සියලුම (SLTB & Private)</option>
+          <option value="all">සියලුම (SLTB &amp; Private)</option>
           <option value="SLTB">ලංගම (SLTB)</option>
           <option value="Private">පෞද්ගලික (Private)</option>
         </select>
@@ -400,26 +400,44 @@
       </div>
     </section>
 
-    <!-- Results Header with View Mode Switcher -->
-    <div class="results-header-bar">
-      <div class="results-count" id="resultsCount">ප්‍රතිඵල ගණනය කරමින්...</div>
+    <!-- Results Header with View Mode Switcher & Per-Page Selector -->
+    <div class="results-header-bar" id="timetableHeaderBar">
+      <div class="results-left-group">
+        <div class="results-count" id="resultsCount">ප්‍රතිඵල ගණනය කරමින්...</div>
+        <span class="read-only-pill" id="passengerViewBadge">
+          <i class="fas fa-eye"></i> <span id="passengerViewBadgeText">මගී දර්ශනය • බැලීමට සහ සෙවීමට පමණි</span>
+        </span>
+      </div>
 
-      <!-- View Layout Toggle (Side-by-Side vs Unified Grid) -->
-      <div class="view-mode-toggle" title="දර්ශන ක්‍රමය / View Layout">
-        <button class="view-toggle-btn active" id="viewBtnSide" onclick="setViewMode('side-by-side')">
-          <i class="fas fa-columns"></i>
-          <span id="viewSideText">දෙපස සැසඳීම (Side-by-Side)</span>
-        </button>
-        <button class="view-toggle-btn" id="viewBtnGrid" onclick="setViewMode('grid')">
-          <i class="fas fa-table-cells-large"></i>
-          <span id="viewGridText">තනි ජාලකය (Unified Grid)</span>
-        </button>
+      <div class="results-right-group">
+        <!-- Items per page -->
+        <div class="per-page-control">
+          <span class="filter-label" id="perPageLabelText">පිටුවකට:</span>
+          <select id="perPageSelect" class="glass-select glass-select-sm">
+            <option value="8">8</option>
+            <option value="12" selected>12</option>
+            <option value="20">20</option>
+            <option value="36">36</option>
+          </select>
+        </div>
+
+        <!-- View Layout Toggle (Side-by-Side vs Unified Grid) -->
+        <div class="view-mode-toggle" title="දර්ශන ක්‍රමය / View Layout">
+          <button class="view-toggle-btn active" id="viewBtnSide" onclick="setViewMode('side-by-side')">
+            <i class="fas fa-columns"></i>
+            <span id="viewSideText">දෙපස සැසඳීම (Side-by-Side)</span>
+          </button>
+          <button class="view-toggle-btn" id="viewBtnGrid" onclick="setViewMode('grid')">
+            <i class="fas fa-table-cells-large"></i>
+            <span id="viewGridText">තනි ජාලකය (Unified Grid)</span>
+          </button>
+        </div>
       </div>
     </div>
 
     <!-- Timetable Cards Container -->
     <main id="timetableContainer">
-      <!-- Bus cards injected here via JS -->
+      <!-- Paginated bus cards injected here via app.js -->
     </main>
 
     <!-- Fares Explorer Section (Shown when Fares Tab is active) -->
@@ -429,9 +447,19 @@
           <i class="fas fa-coins" style="color: #fbbf24;"></i>
           <span id="faresSectionTitleText">2026 ජූලි 06 වාර්ෂික බස් ගාස්තු සංශෝධනය (Official Fares Hub)</span>
         </h2>
-        <div class="search-input-wrapper" style="min-width: 250px;">
-          <i class="fas fa-search search-icon"></i>
-          <input type="text" id="faresSearchInput" class="glass-input" placeholder="ගාස්තු ලැයිස්තුව සොයන්න (Search fares)...">
+        <div class="fares-toolbar">
+          <select id="faresRouteFilter" class="glass-select">
+            <option value="all">සියලුම මාර්ග (All Routes)</option>
+          </select>
+          <select id="faresPerPageSelect" class="glass-select glass-select-sm" title="Per page">
+            <option value="15" selected>15 / page</option>
+            <option value="25">25 / page</option>
+            <option value="50">50 / page</option>
+          </select>
+          <div class="search-input-wrapper" style="min-width: 240px;">
+            <i class="fas fa-search search-icon"></i>
+            <input type="text" id="faresSearchInput" class="glass-input" placeholder="ගාස්තු ලැයිස්තුව සොයන්න (Search fares)...">
+          </div>
         </div>
       </div>
 
@@ -459,13 +487,13 @@
             <div class="amount" id="calcSemiFare" style="color: #fbbf24;">රු. 0.00</div>
           </div>
           <div class="calc-result-item">
-            <div class="label" id="calcAcLabel">සුඛෝපභෝගී / අධිවේගී (A/C & EX)</div>
+            <div class="label" id="calcAcLabel">සුඛෝපභෝගී / අධිවේගී (A/C &amp; EX)</div>
             <div class="amount" id="calcAcFare" style="color: #34d399;">රු. 0.00</div>
           </div>
         </div>
       </div>
 
-      <!-- Complete Fares Table -->
+      <!-- Complete Paginated Fares Table (Read-only for Passengers) -->
       <div class="table-responsive">
         <table class="glass-table">
           <thead>
@@ -474,7 +502,6 @@
               <th id="thSegmentText">ගමන් මාර්ගය / අවස්ථාව (Segment)</th>
               <th id="thServiceText">සේවා වර්ගය (Service)</th>
               <th id="thFareText">ගමන් ගාස්තුව (Fare)</th>
-              <th style="text-align: right;" id="thActionsText">ක්‍රියා (Actions)</th>
             </tr>
           </thead>
           <tbody id="faresTableBody">
@@ -482,145 +509,17 @@
           </tbody>
         </table>
       </div>
+
+      <!-- Fares Pagination Bar -->
+      <div id="faresPagination" class="pagination-container"></div>
     </section>
 
     <!-- Footer -->
     <footer class="app-footer">
-      <p id="footerLine1">ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ නිල බස් රථ කාලසටහන සහ ගාස්තු පද්ධතිය • SLTB & NTC Synchronized</p>
+      <p id="footerLine1">ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ නිල බස් රථ කාලසටහන සහ ගාස්තු පද්ධතිය • SLTB &amp; NTC Synchronized</p>
       <p style="margin-top: 0.35rem; font-size: 0.78rem;" id="footerLine2">ලංගම ආසන වෙන්කිරීම සඳහා: <a href="http://sltb.eseat.lk" target="_blank" rel="noopener">sltb.eseat.lk</a> (අමතර ගාස්තුව රු. 110.00) • ජයමිණි ආසන වෙන්කිරීම: <a href="http://jayamini.com" target="_blank" rel="noopener">jayamini.com</a></p>
     </footer>
 
-  </div>
-
-  <!-- Modal for Adding / Editing Bus Details -->
-  <div class="modal-overlay" id="busModal">
-    <div class="glass-modal">
-      <div class="modal-header">
-        <h3 class="modal-title" id="modalTitle">
-          <i class="fas fa-bus"></i> බස් කාලසටහන සංස්කරණය
-        </h3>
-        <button class="modal-close-btn" onclick="closeModal()" title="වසන්න">
-          <i class="fas fa-times"></i>
-        </button>
-      </div>
-
-      <form id="busForm" class="modal-form">
-        <input type="hidden" id="formBusId">
-
-        <div class="form-grid-2">
-          <div class="form-group">
-            <label for="formTime" id="lblFormTime"><i class="far fa-clock"></i> පිටත්වීමේ වේලාව (Time)* :</label>
-            <input type="text" id="formTime" placeholder="උදා: 06:45" required>
-          </div>
-
-          <div class="form-group">
-            <label for="formRoute" id="lblFormRoute"><i class="fas fa-route"></i> මාර්ග අංකය (Route No)* :</label>
-            <input type="text" id="formRoute" placeholder="උදා: 03, 122, EX, 69" required>
-          </div>
-        </div>
-
-        <div class="form-grid-2">
-          <div class="form-group">
-            <label for="formCategory" id="lblFormCategory">කාණ්ඩය (Category)* :</label>
-            <select id="formCategory" required>
-              <option value="route03">03 පරණ පාර (Route 03 Old Road)</option>
-              <option value="route122">122 අලුත් පාර (Route 122 New Road)</option>
-              <option value="expressway">දක්ෂිණ අධිවේගී මාර්ගය (Expressway)</option>
-              <option value="route69">69 මහනුවර/කෑගල්ල/උතුර (Route 69)</option>
-              <option value="southern">දක්ෂිණ පුරවරය (Southern Province)</option>
-              <option value="uvawellassa">ඌව වෙල්ලස්ස (Uva Wellassa)</option>
-              <option value="other">අනෙක් දුර ගමන් (Other Interprovincial)</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label for="formDirection" id="lblFormDirection">දිශාව (Direction)* :</label>
-            <select id="formDirection" required>
-              <option value="from_embilipitiya">ඇඹිලිපිටියෙන් පිටත්වීම (From Embilipitiya)</option>
-              <option value="to_embilipitiya">ඇඹිලිපිටිය දෙසට / පැමිණීම (To Embilipitiya)</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="form-grid-2">
-          <div class="form-group">
-            <label for="formOrigin" id="lblFormOrigin">ආරම්භක ස්ථානය (Origin):</label>
-            <input type="text" id="formOrigin" placeholder="උදා: ඇඹිලිපිටිය, කොළඹ, වලස්මුල්ල">
-          </div>
-
-          <div class="form-group">
-            <label for="formDestination" id="lblFormDestination">ගමනාන්තය (Destination)* :</label>
-            <input type="text" id="formDestination" placeholder="උදා: කොළඹ (පිටකොටුව), මහනුවර" required>
-          </div>
-        </div>
-
-        <div class="form-grid-2">
-          <div class="form-group">
-            <label for="formBusName" id="lblFormBusName">බස් රථයේ නම / සේවාව (Bus Name):</label>
-            <input type="text" id="formBusName" placeholder="උදා: Singhegiri Transport, SLTB Embilipitiya">
-          </div>
-
-          <div class="form-group">
-            <label for="formBusNumber" id="lblFormBusNumber">ලියාපදිංචි අංකය (Bus Plate Number):</label>
-            <input type="text" id="formBusNumber" placeholder="උදා: NB-8042">
-          </div>
-        </div>
-
-        <div class="form-grid-2">
-          <div class="form-group">
-            <label for="formOperator" id="lblFormOperator">ක්‍රියාකරු (Operator)* :</label>
-            <select id="formOperator" required>
-              <option value="Private">පෞද්ගලික (Private)</option>
-              <option value="SLTB">ලංගම (SLTB)</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label for="formServiceType" id="lblFormServiceType">සේවා වර්ගය (Service Type)* :</label>
-            <select id="formServiceType" required>
-              <option value="Normal">සාමාන්‍ය සේවා (Normal)</option>
-              <option value="Semi-Luxury">අර්ධ සුඛෝපභෝගී (Semi-Luxury)</option>
-              <option value="Luxury">සුඛෝපභෝගී (Luxury / A/C)</option>
-              <option value="Expressway">අධිවේගී සේවාව (Expressway)</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="formRouteName" id="lblFormRouteName">සම්පූර්ණ මාර්ග නාමය (Full Route Title):</label>
-          <input type="text" id="formRouteName" placeholder="උදා: ඇඹිලිපිටිය 03 කොළඹ (පරණ පාර)">
-        </div>
-
-        <div class="form-group">
-          <label for="formVia" id="lblFormVia">ගමන් මාර්ගය / හරහා ගමන් ගන්නා නගර (Via Towns):</label>
-          <input type="text" id="formVia" placeholder="උදා: පැල්මඩුල්ල, රත්නපුර, අවිස්සාවේල්ල හරහා">
-        </div>
-
-        <div class="form-grid-2">
-          <div class="form-group">
-            <label for="formBookingPhone" id="lblFormBookingPhone"><i class="fas fa-phone"></i> ආසන වෙන්කිරීමේ දුරකථන අංක:</label>
-            <input type="text" id="formBookingPhone" placeholder="උදා: 0764253700 | 0772274165">
-          </div>
-
-          <div class="form-group">
-            <label for="formBookingLink" id="lblFormBookingLink"><i class="fas fa-link"></i> ආසන වෙන්කිරීමේ සබැඳිය (Web Link):</label>
-            <input type="url" id="formBookingLink" placeholder="උදා: http://sltb.eseat.lk">
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="formNotes" id="lblFormNotes"><i class="fas fa-sticky-note"></i> විශේෂ සටහන් (Special Notes):</label>
-          <textarea id="formNotes" rows="2" placeholder="උදා: සෙනසුරාදා හැර, කොලොන්න සිට 02:45 ට පිටත්වේ ආදී"></textarea>
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="glass-btn" onclick="closeModal()" id="btnCancelText">අවලංගු කරන්න</button>
-          <button type="submit" class="glass-btn glass-btn-primary">
-            <i class="fas fa-save"></i> <span id="btnSaveText">සුරකින්න (Save)</span>
-          </button>
-        </div>
-      </form>
-    </div>
   </div>
 
   <!-- Toast Notification Container -->
@@ -628,7 +527,6 @@
 
   <!-- Scripts -->
   <script src="translations.js"></script>
-  <script src="data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,167 @@
+<?php
+require_once __DIR__ . '/includes/auth.php';
+
+startSecureSession();
+if (isLoggedIn()) {
+    header('Location: admin.php');
+    exit;
+}
+
+$error = '';
+$loggedOut = isset($_GET['logged_out']);
+$usernameValue = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $token = $_POST['csrf_token'] ?? '';
+    $username = trim((string)($_POST['username'] ?? ''));
+    $password = (string)($_POST['password'] ?? '');
+    $usernameValue = $username;
+
+    if (!verifyCsrfToken($token)) {
+        $error = 'ආරක්ෂක සැසිය කල් ඉකුත් වී ඇත. කරුණාකර නැවත උත්සාහ කරන්න. (Session expired, please try again.)';
+    } elseif ($username === '' || $password === '') {
+        $error = 'කරුණාකර පරිශීලක නාමය සහ මුරපදය ඇතුළත් කරන්න. (Username and password are required.)';
+    } else {
+        $user = loginUser($username, $password);
+        if ($user !== null) {
+            header('Location: admin.php');
+            exit;
+        }
+        $error = 'වැරදි පරිශීලක නාමයක් හෝ මුරපදයකි, නැතහොත් ගිණුම අක්‍රිය කර ඇත. (Invalid credentials or disabled account.)';
+    }
+}
+
+$csrfToken = getCsrfToken();
+?>
+<!DOCTYPE html>
+<html lang="si" data-theme="dark" data-accent="jade">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>සේවක පිවිසුම | Staff Login - Embilipitiya Bus Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Sinhala:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+</head>
+<body class="auth-body">
+  <div class="ambient-glow ambient-1"></div>
+  <div class="ambient-glow ambient-2"></div>
+  <div class="ambient-glow ambient-3"></div>
+
+  <div class="auth-container">
+    <div class="auth-card">
+      <div class="auth-top-bar">
+        <a href="index.php" class="glass-btn glass-btn-sm">
+          <i class="fas fa-arrow-left"></i>
+          <span id="backToPortalText">මගී ද්වාරයට (Back)</span>
+        </a>
+        <div class="lang-switcher-glass">
+          <button type="button" class="lang-btn active" id="authLangSi" onclick="setAuthLang('si')">සිංහල</button>
+          <button type="button" class="lang-btn" id="authLangEn" onclick="setAuthLang('en')">English</button>
+        </div>
+      </div>
+
+      <div class="auth-brand">
+        <div class="brand-icon-box auth-logo">
+          <i class="fas fa-user-shield"></i>
+        </div>
+        <h1 class="auth-title" id="authTitle">කාර්ය මණ්ඩල පිවිසුම</h1>
+        <p class="auth-subtitle" id="authSubtitle">බස් කාලසටහන් සහ ගාස්තු යාවත්කාලීන කිරීමේ පාලන පුවරුව</p>
+      </div>
+
+      <?php if ($loggedOut): ?>
+        <div class="auth-alert auth-alert-success">
+          <i class="fas fa-check-circle"></i>
+          <span id="loggedOutMsg">ඔබ සාර්ථකව පද්ධතියෙන් පිටවී ඇත. (Successfully logged out.)</span>
+        </div>
+      <?php endif; ?>
+
+      <?php if ($error !== ''): ?>
+        <div class="auth-alert auth-alert-danger">
+          <i class="fas fa-exclamation-circle"></i>
+          <span><?php echo h($error); ?></span>
+        </div>
+      <?php endif; ?>
+
+      <form method="POST" action="login.php" class="auth-form" autocomplete="on">
+        <input type="hidden" name="csrf_token" value="<?php echo h($csrfToken); ?>">
+
+        <div class="form-group">
+          <label for="username" id="lblUsername"><i class="fas fa-user"></i> පරිශීලක නාමය (Username)</label>
+          <input type="text" id="username" name="username" value="<?php echo h($usernameValue); ?>" placeholder="employee / admin" required autofocus>
+        </div>
+
+        <div class="form-group">
+          <label for="password" id="lblPassword"><i class="fas fa-lock"></i> මුරපදය (Password)</label>
+          <div class="password-input-wrap">
+            <input type="password" id="password" name="password" placeholder="••••••••" required>
+            <button type="button" class="pwd-eye-btn" onclick="togglePwdVisibility()" title="Show/Hide Password">
+              <i class="far fa-eye" id="pwdEyeIcon"></i>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="glass-btn glass-btn-primary auth-submit-btn">
+          <i class="fas fa-sign-in-alt"></i>
+          <span id="loginBtnText">පිවිසෙන්න (Sign In)</span>
+        </button>
+      </form>
+
+      <div class="auth-footer-note" id="authNote">
+        <i class="fas fa-shield-alt"></i>
+        <span>මගීන්ට මෙම පද්ධතියේ දත්ත නැරඹීමට පිවිසීමක් අවශ්‍ය නොවේ.</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      const theme = localStorage.getItem('theme') || 'dark';
+      const accent = localStorage.getItem('embilipitiya_accent_color') || 'jade';
+      const lang = localStorage.getItem('embilipitiya_lang') || 'si';
+      document.documentElement.setAttribute('data-theme', theme);
+      document.documentElement.setAttribute('data-accent', accent);
+      setAuthLang(lang);
+    })();
+
+    function setAuthLang(lang) {
+      localStorage.setItem('embilipitiya_lang', lang);
+      document.documentElement.setAttribute('lang', lang);
+      document.getElementById('authLangSi').classList.toggle('active', lang === 'si');
+      document.getElementById('authLangEn').classList.toggle('active', lang === 'en');
+
+      const isEn = lang === 'en';
+      document.getElementById('backToPortalText').textContent = isEn ? 'Public Portal' : 'මගී ද්වාරයට';
+      document.getElementById('authTitle').textContent = isEn ? 'Staff & Admin Login' : 'කාර්ය මණ්ඩල පිවිසුම';
+      document.getElementById('authSubtitle').textContent = isEn
+        ? 'Sign in to update bus timetables, routes & 2026 fares'
+        : 'බස් කාලසටහන් සහ ගාස්තු යාවත්කාලීන කිරීමේ පාලන පුවරුව';
+      document.getElementById('lblUsername').innerHTML = isEn
+        ? '<i class="fas fa-user"></i> Username'
+        : '<i class="fas fa-user"></i> පරිශීලක නාමය (Username)';
+      document.getElementById('lblPassword').innerHTML = isEn
+        ? '<i class="fas fa-lock"></i> Password'
+        : '<i class="fas fa-lock"></i> මුරපදය (Password)';
+      document.getElementById('loginBtnText').textContent = isEn ? 'Sign In to Admin Panel' : 'පිවිසෙන්න (Sign In)';
+      document.getElementById('authNote').innerHTML = isEn
+        ? '<i class="fas fa-shield-alt"></i> <span>Passengers can view and search schedules freely without signing in.</span>'
+        : '<i class="fas fa-shield-alt"></i> <span>මගීන්ට මෙම පද්ධතියේ දත්ත නැරඹීමට පිවිසීමක් අවශ්‍ය නොවේ.</span>';
+    }
+
+    function togglePwdVisibility() {
+      const pwd = document.getElementById('password');
+      const icon = document.getElementById('pwdEyeIcon');
+      if (pwd.type === 'password') {
+        pwd.type = 'text';
+        icon.className = 'far fa-eye-slash';
+      } else {
+        pwd.type = 'password';
+        icon.className = 'far fa-eye';
+      }
+    }
+  </script>
+</body>
+</html>

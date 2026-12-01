@@ -14,6 +14,10 @@ const UI_TRANSLATIONS = {
     themeToggleTitle: "ආලෝක/අඳුරු තේමාව",
     colorPickerTitle: "තේමා වර්ණය තෝරන්න",
     installAppBtn: "App එක ගන්න (Install)",
+    staffLoginBtn: "සේවක පිවිසුම",
+    adminPanelBtn: "පාලන පුවරුව (Admin)",
+    logoutBtn: "පිටවීම",
+    passengerViewNotice: "මගී දර්ශනය • බැලීමට සහ සෙවීමට පමණි",
 
     // Dashboard Metrics
     statTotalBuses: "සමස්ත බස් වාර",
@@ -91,6 +95,13 @@ const UI_TRANSLATIONS = {
     sortByRoute: "මාර්ග අංකය අනුව (By Route)",
 
     resultsFound: "ප්‍රතිඵල <strong>{count}</strong> ක් හමුවිය",
+    loadingData: "දත්ත පූරණය වෙමින් පවතී...",
+    perPageLabel: "පිටුවකට:",
+    prevPage: "පෙර",
+    nextPage: "මීළඟ",
+    showingRange: "මුළු {total} න් {from}–{to} පෙන්වයි",
+    pageOf: "පිටුව {page} / {pages}",
+    faresAllRoutes: "සියලුම මාර්ග (All Routes)",
     noBusesTitle: "බස් රථ හමු නොවීය",
     noBusesMsg: "ඔබ සොයන නිර්ණායකයන්ට ගැලපෙන බස් රථ කාලසටහනක් නොමැත. කරුණාකර සෙවුම් පද හෝ පෙරහන් වෙනස් කරන්න.",
 
@@ -184,6 +195,10 @@ const UI_TRANSLATIONS = {
     themeToggleTitle: "Light/Dark Theme",
     colorPickerTitle: "Select Theme Colour",
     installAppBtn: "Install App",
+    staffLoginBtn: "Staff Login",
+    adminPanelBtn: "Admin Panel",
+    logoutBtn: "Logout",
+    passengerViewNotice: "Passenger Portal • View & Search Only",
 
     // Dashboard Metrics
     statTotalBuses: "Total Scheduled Trips",
@@ -261,6 +276,13 @@ const UI_TRANSLATIONS = {
     sortByRoute: "By Route Number",
 
     resultsFound: "Found <strong>{count}</strong> departures",
+    loadingData: "Loading schedules from database...",
+    perPageLabel: "Per page:",
+    prevPage: "Prev",
+    nextPage: "Next",
+    showingRange: "Showing {from}–{to} of {total}",
+    pageOf: "Page {page} of {pages}",
+    faresAllRoutes: "All Routes",
     noBusesTitle: "No Buses Found",
     noBusesMsg: "No scheduled bus matches your search or filter criteria. Try adjusting your query or resetting filters.",
 
