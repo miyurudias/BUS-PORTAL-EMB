@@ -108,15 +108,88 @@ function makeOfflineBusPayload(snapshot, params) {
   const summary = buses => ({ total: buses.length, expressway: buses.filter(bus => bus.category === 'expressway').length, route03: buses.filter(bus => bus.category === 'route03').length, route122: buses.filter(bus => bus.category === 'route122').length });
   const categories = ['all', 'route03', 'route122', 'expressway', 'route69', 'southern', 'uvawellassa', 'other'];
   const tabCounts = Object.fromEntries(categories.map(category => [category, snapshot.buses.filter(bus => category === 'all' || bus.category === category).length]));
-  const nearest = buses => buses.filter(bus => bus.time >= new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'})).sort((a,b) => a.time.localeCompare(b.time))[0] || null;
-  const next = nearest(departures);
+  const upcomingByRoute = computeUpcomingByRouteFromBuses(snapshot.buses);
   return {
     success: true, mode: sideBySide ? mode : 'grid', stats: summary(snapshot.buses), tabCounts,
-    nextBus: next ? { bus: next, isTomorrow: false } : null,
-    upcomingByRoute: Object.fromEntries(['route03','route122','expressway','route69'].map(category => { const bus = nearest(snapshot.buses.filter(row => row.category === category && row.direction === 'from_embilipitiya')); return [category, bus ? {bus, isTomorrow:false} : null]; })),
+    upcomingByRoute,
     totalMatched: matching.length,
     ...(sideBySide ? {departures: pageData(departures, depPage, limit), arrivals: pageData(arrivals, arrPage, limit)} : {items:pageData(items,page,limit).items,pagination:pageData(items,page,limit).pagination})
   };
+}
+
+function getColomboNow() {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Colombo',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    }).formatToParts(new Date());
+    const get = type => Number(parts.find(p => p.type === type)?.value || 0);
+    const hours = get('hour') % 24;
+    const minutes = get('minute');
+    const seconds = get('second');
+    return {
+      hours,
+      minutes,
+      seconds,
+      totalMinutes: hours * 60 + minutes,
+      hhmm: `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
+    };
+  } catch {
+    const now = new Date();
+    const hours = now.getHours();
+    const minutes = now.getMinutes();
+    const seconds = now.getSeconds();
+    return {
+      hours,
+      minutes,
+      seconds,
+      totalMinutes: hours * 60 + minutes,
+      hhmm: `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
+    };
+  }
+}
+
+function parseTimeToMinutes(timeStr) {
+  const parts = String(timeStr || '').trim().split(':');
+  if (parts.length < 2) return null;
+  const h = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  if (Number.isNaN(h) || Number.isNaN(m)) return null;
+  return h * 60 + m;
+}
+
+function computeUpcomingByRouteFromBuses(buses) {
+  const mainCategories = ['route03', 'route122', 'expressway', 'route69'];
+  const nowMinutes = getColomboNow().totalMinutes;
+  const depRows = (buses || [])
+    .filter(row => row.direction === 'from_embilipitiya' && mainCategories.includes(row.category))
+    .slice()
+    .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')) || Number(a.id || 0) - Number(b.id || 0));
+
+  const upcomingByRoute = {};
+  const firstFallback = {};
+
+  for (const row of depRows) {
+    const cat = row.category;
+    if (!firstFallback[cat]) firstFallback[cat] = row;
+    const mins = parseTimeToMinutes(row.time);
+    if (mins !== null && mins >= nowMinutes && !upcomingByRoute[cat]) {
+      upcomingByRoute[cat] = { bus: row, isTomorrow: false };
+    }
+  }
+
+  for (const cat of mainCategories) {
+    if (!upcomingByRoute[cat] && firstFallback[cat]) {
+      upcomingByRoute[cat] = { bus: firstFallback[cat], isTomorrow: true };
+    } else if (!upcomingByRoute[cat]) {
+      upcomingByRoute[cat] = null;
+    }
+  }
+
+  return upcomingByRoute;
 }
 
 async function restoreSnapshotStatus() {
@@ -169,13 +242,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   syncTabButtonsActive();
 
-  // Ensure Colombo comparison body starts collapsed cleanly
-  const compBanner = document.getElementById('routeComparisonBanner');
-  const compBody = document.getElementById('comparisonBody');
-  if (compBanner && compBody) {
-    compBody.hidden = compBanner.classList.contains('is-collapsed');
-  }
-
   // Sync per-page select
   const perPageSel = document.getElementById('perPageSelect');
   if (perPageSel) {
@@ -213,55 +279,28 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   initDesktopSinglishKeyboard();
   initPWA();
+  trackSiteVisit(false);
 
-  // Refresh Next Bus countdown every 60 seconds
+  // Refresh upcoming main-route cards live every 15s and re-sync from API every 30s
+  setInterval(() => {
+    refreshUpcomingRoutesLive();
+  }, 15000);
+
   setInterval(() => {
     if (state.activeTab !== 'fares') {
       fetchBuses(false);
     }
-  }, 60000);
+  }, 30000);
 });
 
-// Give expanded trip details a page-level stacking priority and let the card
-// surface open them as a touch-friendly shortcut without trapping other controls.
-document.addEventListener('toggle', event => {
-  const details = event.target;
-  if (!(details instanceof HTMLDetailsElement) || !details.matches('.bus-card-details')) return;
-  const card = details.closest('.bus-card');
-  if (details.open) {
-    document.querySelectorAll('.bus-card-details[open]').forEach(other => {
-      if (other !== details) other.open = false;
-    });
-  }
-  card?.classList.toggle('details-open', details.open);
-  document.querySelectorAll('.direction-column').forEach(column => {
-    column.classList.toggle('details-open', Boolean(column.querySelector('.bus-card-details[open]')));
-  });
-  details.classList.remove('opens-up');
-  if (details.open && window.innerWidth > 768) requestAnimationFrame(() => {
-    const panel = details.querySelector('.bus-details-panel');
-    if (!panel) return;
-    const bounds = panel.getBoundingClientRect();
-    details.classList.toggle('opens-up', bounds.bottom > window.innerHeight - 16 && bounds.top > 16);
-  });
-}, true);
-
-document.addEventListener('click', event => {
-  if (event.target.closest('a, button, summary, input, select, textarea, .bus-details-panel')) return;
-  const card = event.target.closest('.bus-card.bus-strip');
-  if (!card) return;
-  const details = card.querySelector('.bus-card-details');
-  if (details) details.open = !details.open;
-});
-
-// Digital Clock
+// Digital Clock (Sri Lanka Time - SLT)
 function initClock() {
   const clockEl = document.getElementById('liveClock');
   function update() {
-    const now = new Date();
-    const hours = String(now.getHours()).padStart(2, '0');
-    const minutes = String(now.getMinutes()).padStart(2, '0');
-    const seconds = String(now.getSeconds()).padStart(2, '0');
+    const now = getColomboNow();
+    const hours = String(now.hours).padStart(2, '0');
+    const minutes = String(now.minutes).padStart(2, '0');
+    const seconds = String(now.seconds).padStart(2, '0');
     if (clockEl) {
       clockEl.textContent = `${hours}:${minutes}:${seconds}`;
     }
@@ -322,7 +361,6 @@ async function fetchBuses(showLoader = true) {
     state.lastBusPayload = data;
     renderUpcomingRoutes(data.upcomingByRoute);
     renderTabCounts(data.tabCounts);
-    renderNextBus(data.nextBus);
     renderBusContent(data);
     updateNetworkStatus();
   } catch (err) {
@@ -336,7 +374,6 @@ async function fetchBuses(showLoader = true) {
         state.lastBusPayload = offlineData;
         renderUpcomingRoutes(offlineData.upcomingByRoute);
         renderTabCounts(offlineData.tabCounts);
-        renderNextBus(offlineData.nextBus);
         renderBusContent(offlineData);
         updateNetworkStatus();
         return;
@@ -354,30 +391,78 @@ async function fetchBuses(showLoader = true) {
   }
 }
 
-// Render Upcoming Bus Cards per Main Route
+// Format live countdown pill for an upcoming route card
+function formatUpcomingLiveText(entry) {
+  const t = UI_TRANSLATIONS[state.lang];
+  if (!entry || !entry.bus) return t.upNextTag;
+  if (entry.isTomorrow) return t.upLiveTomorrow;
+  const busMins = parseTimeToMinutes(entry.bus.time);
+  if (busMins === null) return t.upNextTag;
+  const diff = busMins - getColomboNow().totalMinutes;
+  if (diff <= 0) return t.upLiveNow;
+  if (diff < 60) return t.upLiveInMin.replace('{m}', diff);
+  const h = Math.floor(diff / 60);
+  const m = diff % 60;
+  return m > 0 ? t.upLiveInHourMin.replace('{h}', h).replace('{m}', m) : `${h}h`;
+}
+
+// Render Upcoming Bus Cards per Main Route (Live with Bus Names)
 function renderUpcomingRoutes(upcomingByRoute) {
   const t = UI_TRANSLATIONS[state.lang];
   const slots = [
-    { key: 'route03', timeId: 'upRoute03Time', descId: 'upRoute03Desc' },
-    { key: 'route122', timeId: 'upRoute122Time', descId: 'upRoute122Desc' },
-    { key: 'expressway', timeId: 'upExTime', descId: 'upExDesc' },
-    { key: 'route69', timeId: 'upR69Time', descId: 'upR69Desc' }
+    { key: 'route03', timeId: 'upRoute03Time', busId: 'upRoute03Bus', descId: 'upRoute03Desc', tagId: 'upNextTag1' },
+    { key: 'route122', timeId: 'upRoute122Time', busId: 'upRoute122Bus', descId: 'upRoute122Desc', tagId: 'upNextTag2' },
+    { key: 'expressway', timeId: 'upExTime', busId: 'upExBus', descId: 'upExDesc', tagId: 'upNextTag3' },
+    { key: 'route69', timeId: 'upR69Time', busId: 'upR69Bus', descId: 'upR69Desc', tagId: 'upNextTag4' }
   ];
 
-  slots.forEach(({ key, timeId, descId }) => {
+  slots.forEach(({ key, timeId, busId, descId, tagId }) => {
     const entry = upcomingByRoute ? upcomingByRoute[key] : null;
+    const tagEl = document.getElementById(tagId);
     if (!entry || !entry.bus) {
       setText(timeId, '--:--');
+      setText(busId, '—');
       setText(descId, t.noBusScheduled);
+      if (tagEl) {
+        tagEl.innerHTML = `<span class="up-live-dot" aria-hidden="true"></span><span>${escapeHtml(t.upNextTag)}</span>`;
+      }
       return;
     }
     const bus = entry.bus;
+    const busName = translateDynamicText(bus.busName || bus.operator || 'Service', state.lang);
     const dest = translateDynamicText(bus.destination || '', state.lang);
     const svc = translateDynamicText(bus.serviceType || bus.operator || '', state.lang);
     const tomorrowSuffix = entry.isTomorrow ? ` ${t.nextBusTomorrow}` : '';
     setText(timeId, `${bus.time}${tomorrowSuffix}`);
+    setText(busId, busName);
     setText(descId, `${dest}${svc ? ` • ${svc}` : ''}`);
+    if (tagEl) {
+      tagEl.innerHTML = `<span class="up-live-dot" aria-hidden="true"></span><span>${escapeHtml(formatUpcomingLiveText(entry))}</span>`;
+    }
   });
+}
+
+async function refreshUpcomingRoutesLive() {
+  const upcoming = state.lastBusPayload?.upcomingByRoute;
+  if (!upcoming) return;
+  const nowMinutes = getColomboNow().totalMinutes;
+  const needsAdvance = Object.values(upcoming).some(entry => {
+    if (!entry || !entry.bus || entry.isTomorrow) return false;
+    const mins = parseTimeToMinutes(entry.bus.time);
+    return mins !== null && mins < nowMinutes;
+  });
+  if (needsAdvance) {
+    try {
+      const snapshot = await readOfflineSnapshot();
+      if (snapshot && Array.isArray(snapshot.buses)) {
+        state.lastBusPayload.upcomingByRoute = computeUpcomingByRouteFromBuses(snapshot.buses);
+      }
+    } catch {}
+    if (navigator.onLine !== false && state.activeTab !== 'fares') {
+      fetchBuses(false);
+    }
+  }
+  renderUpcomingRoutes(state.lastBusPayload.upcomingByRoute);
 }
 
 // Update Badges on Category Tabs
@@ -389,26 +474,6 @@ function renderTabCounts(counts) {
       badge.textContent = count;
     }
   }
-}
-
-// Render Next Upcoming Bus
-function renderNextBus(nextBusData) {
-  const nextBusTimeEl = document.getElementById('nextBusTime');
-  const nextBusDetailsEl = document.getElementById('nextBusDetails');
-  if (!nextBusTimeEl || !nextBusDetailsEl) return;
-
-  const t = UI_TRANSLATIONS[state.lang];
-  if (!nextBusData || !nextBusData.bus) {
-    nextBusTimeEl.textContent = '--:--';
-    nextBusDetailsEl.textContent = t.nextBusEmpty;
-    return;
-  }
-
-  const bus = nextBusData.bus;
-  const dest = translateDynamicText(bus.destination, state.lang);
-  const busName = translateDynamicText(bus.busName || bus.operator, state.lang);
-  nextBusTimeEl.textContent = `${bus.time} ${nextBusData.isTomorrow ? t.nextBusTomorrow : ''}`.trim();
-  nextBusDetailsEl.innerHTML = `<strong>${escapeHtml(dest)}</strong> - ${escapeHtml(busName)} (${escapeHtml(bus.route || '')})`;
 }
 
 // Render Paginated Bus Content
@@ -601,6 +666,15 @@ function renderBusCard(bus) {
   const busName = translateDynamicText(bus.busName || 'Service', state.lang);
   const via = translateDynamicText(bus.via, state.lang);
   const notes = translateDynamicText(bus.notes, state.lang);
+  const busNumberHtml = bus.busNumber && bus.busNumber !== '-'
+    ? `<span class="bus-plate">${escapeHtml(bus.busNumber)}</span>`
+    : '';
+  const viaHtml = via
+    ? `<div class="strip-via"><i class="fas fa-route" aria-hidden="true"></i><span><strong>${isEn ? 'Via:' : 'හරහා:'}</strong> ${escapeHtml(via)}</span></div>`
+    : '';
+  const notesHtml = notes
+    ? `<div class="strip-note"><i class="fas fa-info-circle" aria-hidden="true"></i><span><strong>${isEn ? 'Note:' : 'සටහන:'}</strong> ${escapeHtml(notes)}</span></div>`
+    : '';
 
   return `
     <article class="bus-card bus-strip" id="card-${bus.id}">
@@ -614,7 +688,12 @@ function renderBusCard(bus) {
           <span class="bus-destination">${escapeHtml(destination)}</span>
           <span class="strip-dir-tag">${directionIcon}</span>
         </div>
-        <div class="strip-meta-line"><span class="strip-bus-name"><strong>${escapeHtml(busName)}</strong></span></div>
+        <div class="strip-meta-line">
+          <span class="strip-bus-name"><strong>${escapeHtml(busName)}</strong></span>
+          ${busNumberHtml}
+        </div>
+        ${viaHtml}
+        ${notesHtml}
       </div>
 
       <div class="strip-right-col">
@@ -622,18 +701,7 @@ function renderBusCard(bus) {
           ${operatorBadge}
           ${serviceBadge}
         </div>
-        <details class="bus-card-details">
-          <summary>${isEn ? 'Details' : 'විස්තර'}</summary>
-          <div class="bus-details-panel">
-            <div class="bus-details-grid">
-              ${bus.busNumber && bus.busNumber !== '-' ? `<span><strong>${isEn ? 'Bus' : 'බස් රථය'}</strong>${escapeHtml(bus.busNumber)}</span>` : ''}
-              <span><strong>${isEn ? 'Direction' : 'දිශාව'}</strong>${directionIcon}</span>
-              ${via ? `<span><strong>${isEn ? 'Via' : 'හරහා'}</strong>${escapeHtml(via)}</span>` : ''}
-              ${notes ? `<span class="bus-detail-note"><strong>${isEn ? 'Note' : 'සටහන'}</strong>${escapeHtml(notes)}</span>` : ''}
-            </div>
-            ${bookingHtml ? `<div class="bus-detail-actions">${bookingHtml}</div>` : ''}
-          </div>
-        </details>
+        ${bookingHtml ? `<div class="booking-actions">${bookingHtml}</div>` : ''}
       </div>
     </article>
   `;
@@ -897,9 +965,7 @@ window.setLanguage = function(lang, showNotification = true) {
   localStorage.setItem('embilipitiya_lang', lang);
   document.documentElement.setAttribute('lang', lang);
 
-  const sbCode = document.getElementById('sidebarLangCode');
   const sbLabel = document.getElementById('sbLangLabel');
-  if (sbCode) sbCode.textContent = lang === 'si' ? 'EN' : 'සිං';
   if (sbLabel) sbLabel.textContent = lang === 'si' ? 'English' : 'සිංහල';
   const themeBtn = document.getElementById('themeToggleBtn');
   themeBtn?.setAttribute('aria-label', lang === 'en'
@@ -910,7 +976,6 @@ window.setLanguage = function(lang, showNotification = true) {
 
   if (state.lastBusPayload) {
     renderUpcomingRoutes(state.lastBusPayload.upcomingByRoute);
-    renderNextBus(state.lastBusPayload.nextBus);
     renderBusContent(state.lastBusPayload);
   }
   if (state.lastFaresPayload) {
@@ -928,16 +993,17 @@ function applyLanguageUI() {
   const t = UI_TRANSLATIONS[state.lang];
 
   setText('brandTitle', t.appTitle);
-  setText('brandSubtitle', `<i class="fas fa-map-marker-alt" style="color: #f87171;"></i> <span>${escapeHtml(t.appSubtitle)}</span>`, true);
-  setText('installAppBtnText', t.installAppBtn);
-  setText('staffLoginBtnText', t.staffLoginBtn);
-  setText('adminPanelBtnText', t.adminPanelBtn);
-  setText('logoutBtnText', t.logoutBtn);
-  setText('sbAllLabel', t.tabAll);
-  setText('sbFaresLabel', t.tabFares);
-  setText('sbBookingLabel', t.tabBooking);
-  setText('sbDarkModeLabel', state.lang === 'si' ? 'ආලෝක/අඳුරු' : 'Dark/Light');
-  setText('sbPrintLabel', t.printBtn);
+  setText('brandSubtitle', `<span>${escapeHtml(t.appSubtitle)}</span>`, true);
+  setText('installAppBtnText', t.sbInstall);
+  setText('staffLoginBtnText', t.sbLogin);
+  setText('adminPanelBtnText', t.sbAdmin);
+  setText('logoutBtnText', t.sbLogout);
+  setText('sbAllLabel', t.sbAll);
+  setText('sbFaresLabel', t.sbFares);
+  setText('sbBookingLabel', t.sbBooking);
+  setText('sbCompareLabel', t.sbCompare);
+  setText('sbDarkModeLabel', t.sbTheme);
+  setText('sbPrintLabel', t.sbPrint);
   setText('passengerViewBadgeText', t.passengerViewNotice);
   setText('perPageLabelText', t.perPageLabel);
 
@@ -952,10 +1018,13 @@ function applyLanguageUI() {
   setText('upRoute122Title', t.upRoute122);
   setText('upExTitle', t.upEx);
   setText('upRoute69Title', t.upRoute69);
-  setText('upNextTag1', t.upNextTag);
-  setText('upNextTag2', t.upNextTag);
-  setText('upNextTag3', t.upNextTag);
-  setText('upNextTag4', t.upNextTag);
+  if (!state.lastBusPayload?.upcomingByRoute) {
+    const liveHtml = `<span class="up-live-dot" aria-hidden="true"></span><span>${escapeHtml(t.upNextTag)}</span>`;
+    setText('upNextTag1', liveHtml, true);
+    setText('upNextTag2', liveHtml, true);
+    setText('upNextTag3', liveHtml, true);
+    setText('upNextTag4', liveHtml, true);
+  }
 
   // Route Comparison Banner
   setText('compTitleText', t.compTitle);
@@ -1013,10 +1082,7 @@ function applyLanguageUI() {
   setText('chipAfternoonText', t.chipAfternoon);
   setText('chipEveningText', t.chipEvening);
   setText('chipNightText', t.chipNight);
-
-  const compBanner = document.getElementById('routeComparisonBanner');
-  const isCollapsed = compBanner ? compBanner.classList.contains('is-collapsed') : true;
-  setText('compToggleText', isCollapsed ? t.compDetailsBtn : t.compHideBtn);
+  setText('compDoneBtnText', t.compCloseBtn);
 
   setText('mobAllText', t.mobAll);
   setText('mob03Text', t.mob03);
@@ -1231,24 +1297,24 @@ function updateActiveFilterBadge() {
   }
 }
 
-// Collapsible Route Comparison Toggle
-window.toggleComparisonBanner = function(event) {
-  if (event && event.stopPropagation) {
-    event.stopPropagation();
+// Colombo Route Comparison Popup Modal (Opened from Sidebar)
+window.openRouteComparison = function() {
+  if (window.innerWidth <= 768) {
+    toggleSidebar(false);
   }
-  const banner = document.getElementById('routeComparisonBanner');
-  const body = document.getElementById('comparisonBody');
-  const icon = document.getElementById('compToggleIcon');
-  const t = UI_TRANSLATIONS[state.lang];
-  if (!banner) return;
-  const nowCollapsed = banner.classList.toggle('is-collapsed');
-  if (body) {
-    body.hidden = nowCollapsed;
-  }
-  setText('compToggleText', nowCollapsed ? t.compDetailsBtn : t.compHideBtn);
-  if (icon) {
-    icon.className = nowCollapsed ? 'fas fa-chevron-down' : 'fas fa-chevron-up';
-  }
+  const modal = document.getElementById('compareModal');
+  if (!modal) return;
+  modal.classList.add('active');
+  document.getElementById('sbCompareBtn')?.classList.add('active');
+  const initial = modal.querySelector('[data-dialog-initial-focus]');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (modal.classList.contains('active')) initial?.focus({ preventScroll: true });
+  }));
+};
+
+window.closeCompareModal = function() {
+  document.getElementById('compareModal')?.classList.remove('active');
+  document.getElementById('sbCompareBtn')?.classList.remove('active');
 };
 
 function syncTabButtonsActive() {
@@ -1262,10 +1328,13 @@ function syncTabButtonsActive() {
   });
 }
 
-// Sidebar Top Logo Home Action
+// Bus Icon Logo Home Refresh Action
 window.goHome = function() {
-  quickSelectTab('all');
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (window.location.search || window.location.hash) {
+    window.location.href = 'index.php';
+  } else {
+    window.location.reload();
+  }
 };
 
 // Quick Select Category Tab (from sidebar, upcoming route cards, or mobile bottom bar)
@@ -1283,7 +1352,25 @@ window.quickSelectTab = function(tabName) {
   }
 
   fetchBuses(true);
+  trackSiteVisit(true);
 };
+
+function trackSiteVisit(isTabChange = false) {
+  if (navigator.onLine === false) return;
+  try {
+    fetch('api/analytics.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tab: state.activeTab || 'all',
+        lang: state.lang || 'si',
+        isMobile: window.innerWidth <= 768,
+        isTabChange
+      }),
+      keepalive: true
+    }).catch(() => {});
+  } catch {}
+}
 
 window.mobileNavSelect = function(tabName) {
   quickSelectTab(tabName);
@@ -1407,6 +1494,13 @@ function setupEventListeners() {
   if (filterModal) {
     filterModal.addEventListener('click', (e) => {
       if (e.target === filterModal) closeFilterModal();
+    });
+  }
+
+  const compareModal = document.getElementById('compareModal');
+  if (compareModal) {
+    compareModal.addEventListener('click', (e) => {
+      if (e.target === compareModal) closeCompareModal();
     });
   }
 

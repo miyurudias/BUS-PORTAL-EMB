@@ -165,7 +165,7 @@ function getBusDashboardSummary(PDO $pdo): array
                 if (!isset($firstFallbackByRoute[$cat])) {
                     $firstFallbackByRoute[$cat] = $r;
                 }
-                if ($mins > $nowMinutes && !isset($upcomingByRoute[$cat])) {
+                if ($mins >= $nowMinutes && !isset($upcomingByRoute[$cat])) {
                     $upcomingByRoute[$cat] = [
                         'bus' => formatBusRow($r),
                         'isTomorrow' => false,
@@ -173,7 +173,7 @@ function getBusDashboardSummary(PDO $pdo): array
                 }
             }
 
-            if ($mins > $nowMinutes && $nextBus === null) {
+            if ($mins >= $nowMinutes && $nextBus === null) {
                 $nextBus = formatBusRow($r);
             }
         }
@@ -274,7 +274,7 @@ if ($method === 'GET') {
     }
 
     $page = max(1, (int)($_GET['page'] ?? 1));
-    $limit = max(1, min(100, (int)($_GET['limit'] ?? 12)));
+    $limit = max(1, min(500, (int)($_GET['limit'] ?? 12)));
     $result = queryPaginatedBuses($pdo, $filters, $orderBy, $page, $limit);
 
     jsonResponse([

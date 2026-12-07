@@ -94,6 +94,23 @@ function ensureDatabaseSchema(PDO $pdo): void
 
         CREATE INDEX IF NOT EXISTS idx_fares_route ON fares(route);
         CREATE INDEX IF NOT EXISTS idx_fares_segment ON fares(segment);
+
+        CREATE TABLE IF NOT EXISTS site_visits (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            visitor_hash TEXT NOT NULL,
+            visit_date TEXT NOT NULL,
+            first_seen TEXT NOT NULL DEFAULT (datetime('now', '+5 hours', '+30 minutes')),
+            last_seen TEXT NOT NULL DEFAULT (datetime('now', '+5 hours', '+30 minutes')),
+            page_views INTEGER NOT NULL DEFAULT 1,
+            last_tab TEXT NOT NULL DEFAULT 'all',
+            device_type TEXT NOT NULL DEFAULT 'Desktop',
+            lang TEXT NOT NULL DEFAULT 'si',
+            user_agent TEXT NOT NULL DEFAULT '',
+            UNIQUE(visitor_hash, visit_date)
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_site_visits_date ON site_visits(visit_date);
+        CREATE INDEX IF NOT EXISTS idx_site_visits_last_seen ON site_visits(last_seen);
     ");
 }
 

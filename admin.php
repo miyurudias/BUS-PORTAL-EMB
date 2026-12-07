@@ -15,7 +15,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
   <script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}</script>
   <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="assets/vendor/singlish-to-sinhala-1.3.5/sinhala-toggle.css">
-  <link rel="stylesheet" href="styles.css?v=ui19">
+  <link rel="stylesheet" href="styles.css?v=ui23">
   <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 </head>
@@ -37,8 +37,10 @@ $isAdmin = ($currentUser['role'] === 'admin');
           <div class="brand-subtitle">
             <span class="staff-user-pill" id="headerStaffPill">
               <i class="fas fa-id-badge"></i>
-              <strong><?php echo h($currentUser['full_name']); ?></strong>
-              (<span id="headerUsernameText"><?php echo h($currentUser['username']); ?></span> • <?php echo $isAdmin ? 'Admin' : 'Employee'; ?>)
+              <span class="staff-user-text">
+                <strong><?php echo h($currentUser['full_name']); ?></strong>
+                (<span id="headerUsernameText"><?php echo h($currentUser['username']); ?></span> • <?php echo $isAdmin ? 'Admin' : 'Employee'; ?>)
+              </span>
             </span>
           </div>
         </div>
@@ -121,6 +123,10 @@ $isAdmin = ($currentUser['role'] === 'admin');
           <i class="fas fa-money-bill-wave"></i>
           <span id="admTabFaresText">2026 බස් ගාස්තු කළමනාකරණය</span>
         </button>
+        <button type="button" class="glass-tab-btn" id="adminTabVisitors" role="tab" aria-selected="false" aria-controls="panel-visitors" tabindex="-1" data-admin-tab="visitors" onclick="switchAdminTab('visitors')">
+          <i class="fas fa-chart-line"></i>
+          <span id="admTabVisitorsText">වෙබ් පරිශීලකයින් (Web Users)</span>
+        </button>
         <button type="button" class="glass-tab-btn" id="adminTabTools" role="tab" aria-selected="false" aria-controls="panel-tools" tabindex="-1" data-admin-tab="tools" onclick="switchAdminTab('tools')">
           <i class="fas fa-database"></i>
           <span id="admTabToolsText">Backup / Import / Reset</span>
@@ -194,7 +200,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
       </div>
 
       <div class="fares-panel">
-        <div class="table-responsive" tabindex="0" role="region" aria-label="Bus schedule table, scroll horizontally to view all columns" data-scroll-hint-en="Swipe horizontally to view all columns" data-scroll-hint-si="සියලු තීරු බැලීමට පැත්තට අනුචලනය කරන්න">
+        <div class="table-responsive adm-bus-table-wrap" tabindex="0" role="region" aria-label="Bus schedule table, scroll horizontally to view all columns" data-scroll-hint-en="Swipe horizontally to view all columns" data-scroll-hint-si="සියලු තීරු බැලීමට පැත්තට අනුචලනය කරන්න">
           <table class="glass-table admin-table">
             <thead>
               <tr>
@@ -211,6 +217,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
             <tbody id="admBusTableBody"></tbody>
           </table>
         </div>
+        <div id="admBusCardsList" class="adm-bus-cards-list bus-grid"></div>
         <div id="admBusPagination" class="pagination-container"></div>
       </div>
     </section>
@@ -236,6 +243,10 @@ $isAdmin = ($currentUser['role'] === 'admin');
               <i class="fas fa-search search-icon"></i>
               <input type="text" id="admFareSearch" class="glass-input" aria-label="Search fares" placeholder="Search fares...">
             </div>
+            <button type="button" class="glass-btn fb-btn-facebook" onclick="openFbCaptionModal('full')" title="Facebook Post Caption සාරාංශය (FB Post Caption Summary)">
+              <i class="fab fa-facebook-f"></i>
+              <span id="admFaresFbBtnText">FB Post Caption</span>
+            </button>
             <button class="glass-btn glass-btn-primary" onclick="openFareModal()">
               <i class="fas fa-plus-circle"></i>
               <span id="admAddFareBtnText">නව ගාස්තුවක් එක්කරන්න</span>
@@ -262,7 +273,98 @@ $isAdmin = ($currentUser['role'] === 'admin');
       </div>
     </section>
 
-    <!-- PANEL 3: Backup / Import / Reset -->
+    <!-- PANEL 3: Web Users & Visitor Analytics -->
+    <section id="panel-visitors" class="admin-panel-section" role="tabpanel" aria-labelledby="adminTabVisitors" tabindex="0" style="display: none;">
+      <div class="fares-panel">
+        <div class="fares-header">
+          <h2 class="fares-title">
+            <i class="fas fa-users" style="color: #34d399;"></i>
+            <span id="admVisitorsTitleText">වෙබ් පරිශීලකයින් සහ පැමිණීම් (Web Users Analytics)</span>
+          </h2>
+          <button type="button" class="glass-btn glass-btn-primary glass-btn-sm" onclick="loadAdminVisitors()">
+            <i class="fas fa-sync-alt"></i>
+            <span id="admRefreshVisitorsText">යාවත්කාලීන කරන්න (Refresh)</span>
+          </button>
+        </div>
+
+        <div class="dashboard-grid visitor-kpi-grid">
+          <div class="stat-card stat-card-green">
+            <div class="stat-icon stat-icon-green"><i class="fas fa-signal"></i></div>
+            <div class="stat-info">
+              <div class="stat-value" id="visActiveNow">0</div>
+              <div class="stat-label" id="visLblActive">සක්‍රිය (Last 5 min)</div>
+            </div>
+          </div>
+          <div class="stat-card stat-card-blue">
+            <div class="stat-icon stat-icon-blue"><i class="fas fa-user-clock"></i></div>
+            <div class="stat-info">
+              <div class="stat-value" id="visTodayUsers">0</div>
+              <div class="stat-label" id="visLblToday">අද පරිශීලකයින්</div>
+            </div>
+          </div>
+          <div class="stat-card stat-card-amber">
+            <div class="stat-icon stat-icon-amber"><i class="fas fa-calendar-week"></i></div>
+            <div class="stat-info">
+              <div class="stat-value" id="visWeekUsers">0</div>
+              <div class="stat-label" id="visLblWeek">දින 7 පරිශීලකයින්</div>
+            </div>
+          </div>
+          <div class="stat-card stat-card-purple">
+            <div class="stat-icon stat-icon-purple"><i class="fas fa-globe"></i></div>
+            <div class="stat-info">
+              <div class="stat-value" id="visTotalUsers">0</div>
+              <div class="stat-label" id="visLblTotal">මුළු පරිශීලකයින්</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="visitor-breakdown-bar" id="visBreakdownBar">
+          <span class="mini-pill" id="visTodayViewsPill">Today Views: 0</span>
+          <span class="mini-pill" id="visTotalViewsPill">Total Views: 0</span>
+          <span class="mini-pill" id="visDevicePill">Mobile: 0 • Desktop: 0</span>
+          <span class="mini-pill" id="visLangPill">Sinhala: 0 • English: 0</span>
+        </div>
+
+        <div class="visitor-tables-grid">
+          <div class="visitor-subpanel">
+            <h3 class="visitor-subtitle" id="visDailyTitle">දෛනික සාරාංශය (Daily Breakdown)</h3>
+            <div class="table-responsive" tabindex="0">
+              <table class="glass-table">
+                <thead>
+                  <tr>
+                    <th id="visThDate">දිනය (Date)</th>
+                    <th id="visThUsers">පරිශීලකයින් (Users)</th>
+                    <th id="visThViews">නැරඹුම් (Views)</th>
+                  </tr>
+                </thead>
+                <tbody id="admVisitorsDailyBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="visitor-subpanel">
+            <h3 class="visitor-subtitle" id="visRecentTitle">මෑත පැමිණි පරිශීලකයින් (Recent Web Users)</h3>
+            <div class="table-responsive" tabindex="0">
+              <table class="glass-table">
+                <thead>
+                  <tr>
+                    <th id="visThVisitor">ID</th>
+                    <th id="visThDevice">උපාංගය (Device)</th>
+                    <th id="visThLang">භාෂාව</th>
+                    <th id="visThTab">කොටස</th>
+                    <th id="visThCount">Views</th>
+                    <th id="visThLastSeen">අවසන් වරට</th>
+                  </tr>
+                </thead>
+                <tbody id="admVisitorsRecentBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 4: Backup / Import / Reset -->
     <section id="panel-tools" class="admin-panel-section" role="tabpanel" aria-labelledby="adminTabTools" tabindex="0" style="display: none;">
       <div class="tools-grid">
         <div class="tool-card">
@@ -506,19 +608,19 @@ $isAdmin = ($currentUser['role'] === 'admin');
           <div class="form-group">
             <label for="fbSourceSelect" id="fbSourceLabel">ඇතුළත් කළ යුතු කාලසටහන් (Source):</label>
             <select id="fbSourceSelect" data-dialog-initial-focus onchange="loadAndBuildFbCaption()">
-              <option value="session">මෙම සැසියේ වෙනස් කළ බස් රථ (Session Changes)</option>
+              <option value="full" selected>සම්පූර්ණ කාලසටහන සහ 2026 ගාස්තු (Full Timetable &amp; Fares Post)</option>
+              <option value="filtered">දැනට පෙරහන් කළ කාණ්ඩය / ලැයිස්තුව (Current Route / Filtered View)</option>
+              <option value="session">මෙම සැසියේ වෙනස් කළ බස් රථ (Session Changes Only)</option>
               <option value="today">අද යාවත්කාලීන කළ බස් රථ (Updated Today)</option>
               <option value="recent">මෑතදී යාවත්කාලීන කළ 15 (Recent 15 Updates)</option>
-              <option value="filtered">දැනට පෙරහන් කළ ලැයිස්තුව (Current Filtered View)</option>
               <option value="single" id="fbSingleOption" style="display: none;">තෝරාගත් බස් රථය (Selected Bus)</option>
             </select>
           </div>
           <div class="form-group">
             <label for="fbLangSelect" id="fbLangLabel">Caption භාෂාව (Post Language):</label>
             <select id="fbLangSelect" onchange="buildFbCaption()">
-              <option value="si">සිංහල (Sinhala)</option>
-              <option value="both">සිංහල + English (Bilingual)</option>
-              <option value="en">English Only</option>
+              <option value="si" selected>සිංහල නිල ආකෘතිය (Official FB Format)</option>
+              <option value="en">English Format</option>
             </select>
           </div>
         </div>
@@ -535,11 +637,15 @@ $isAdmin = ($currentUser['role'] === 'admin');
           </label>
           <label class="fb-check-pill">
             <input type="checkbox" id="fbOptShowDetails" checked onchange="buildFbCaption()">
-            <span id="fbOptDetailsText">බස් නම / අංකය (Bus &amp; Plate)</span>
+            <span id="fbOptDetailsText">බස් නම / අංකය / සටහන් (Bus Details)</span>
           </label>
           <label class="fb-check-pill">
             <input type="checkbox" id="fbOptShowBooking" checked onchange="buildFbCaption()">
             <span id="fbOptBookingText">දුරකථන / ආසන වෙන්කිරීම් (Booking)</span>
+          </label>
+          <label class="fb-check-pill">
+            <input type="checkbox" id="fbOptIncludeFares" checked onchange="buildFbCaption()">
+            <span id="fbOptFaresText">2026 බස් ගාස්තු (Include Fares)</span>
           </label>
         </div>
 
@@ -548,7 +654,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
             <label for="fbCaptionTextarea" style="margin-bottom: 0;" id="fbPreviewLabel">Facebook Post Caption (සෘජුවම Copy කර Paste කරන්න):</label>
             <span id="fbCaptionMetaCount">0 items • 0 chars</span>
           </div>
-          <textarea id="fbCaptionTextarea" class="fb-caption-textarea" rows="12" oninput="updateFbCharCount()"></textarea>
+          <textarea id="fbCaptionTextarea" class="fb-caption-textarea" rows="16" oninput="updateFbCharCount()"></textarea>
         </div>
 
         <div class="modal-footer" style="justify-content: space-between;">
@@ -707,8 +813,8 @@ $isAdmin = ($currentUser['role'] === 'admin');
   </script>
   <script>window.SINGLISH_NO_AUTO_INIT = true;</script>
   <script src="assets/vendor/singlish-to-sinhala-1.3.5/singlish-to-sinhala.min.js"></script>
-  <script src="translations.js?v=ui19"></script>
-  <script src="admin.js?v=ui19"></script>
-  <script src="interface.js?v=ui19"></script>
+  <script src="translations.js?v=ui23"></script>
+  <script src="admin.js?v=ui23"></script>
+  <script src="interface.js?v=ui23"></script>
 </body>
 </html>
