@@ -29,6 +29,36 @@ const state = {
   calculatorFares: []
 };
 
+const filterDraft = { direction: 'all', service: 'all', operator: 'all', sort: 'time', search: '' };
+
+function syncFilterDraft() {
+  filterDraft.direction = document.getElementById('directionFilterSelect')?.value ?? state.directionFilter;
+  filterDraft.service = document.getElementById('serviceFilterSelect')?.value ?? state.serviceFilter;
+  filterDraft.operator = document.getElementById('operatorFilterSelect')?.value ?? state.operatorFilter;
+  filterDraft.sort = document.getElementById('sortSelect')?.value ?? state.sortBy;
+  filterDraft.search = document.getElementById('searchInput')?.value ?? state.searchQuery;
+  const changed = filterDraft.direction !== state.directionFilter || filterDraft.service !== state.serviceFilter || filterDraft.operator !== state.operatorFilter || filterDraft.sort !== state.sortBy || filterDraft.search !== state.searchQuery;
+  const apply = document.getElementById('applyFiltersBtn');
+  if (apply) {
+    apply.disabled = !changed;
+    apply.setAttribute('aria-disabled', String(!changed));
+  }
+}
+
+function applyFilterDraft() {
+  state.directionFilter = filterDraft.direction;
+  state.serviceFilter = filterDraft.service;
+  state.operatorFilter = filterDraft.operator;
+  state.sortBy = filterDraft.sort;
+  state.searchQuery = filterDraft.search;
+  const searchInput = document.getElementById('searchInput');
+  if (searchInput) searchInput.value = filterDraft.search;
+  state.gridPage = state.depPage = state.arrPage = 1;
+  updateActiveFilterBadge();
+  fetchBuses(false);
+  closeFilterModal();
+}
+
 const publicFilters = [
   ['direction', 'directionFilter', 'directionFilterSelect'],
   ['service', 'serviceFilter', 'serviceFilterSelect'],
@@ -224,6 +254,58 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Give expanded trip details a page-level stacking priority and let the card
 // surface open them as a touch-friendly shortcut without trapping other controls.
+const mobileDetailsPortals = new WeakMap();
+let activeMobileDetailsPortal = null;
+
+function restoreMobileDetailsPanel(details) {
+  const portal = mobileDetailsPortals.get(details);
+  if (!portal) return;
+  portal.placeholder.replaceWith(portal.panel);
+  portal.panel.classList.remove('mobile-trip-details-overlay');
+  portal.panel.removeAttribute('style');
+  mobileDetailsPortals.delete(details);
+  if (activeMobileDetailsPortal === details) activeMobileDetailsPortal = null;
+}
+
+function placeMobileDetailsPanel(details) {
+  const portal = mobileDetailsPortals.get(details);
+  if (!portal) return;
+  const panel = portal.panel;
+  const summary = details.querySelector('summary');
+  if (!summary) return;
+  const viewportWidth = document.documentElement.clientWidth;
+  const viewportHeight = window.visualViewport?.height || window.innerHeight;
+  const edge = 12;
+  const width = Math.min(440, viewportWidth - edge * 2);
+  const trigger = summary.getBoundingClientRect();
+  const left = Math.max(edge, Math.min(trigger.right - width, viewportWidth - width - edge));
+  panel.style.left = `${left}px`;
+  panel.style.width = `${width}px`;
+  const below = Math.max(0, viewportHeight - trigger.bottom - edge);
+  const above = Math.max(0, trigger.top - edge);
+  const available = Math.max(below, above);
+  const maxHeight = Math.min(viewportHeight - edge * 2, viewportHeight * .72, Math.max(80, available));
+  panel.style.maxHeight = `${maxHeight}px`;
+  const panelHeight = panel.getBoundingClientRect().height;
+  const openBelow = panelHeight <= below || below >= above;
+  const top = openBelow ? trigger.bottom + 8 : trigger.top - panelHeight - 8;
+  panel.style.top = `${Math.max(edge, Math.min(top, viewportHeight - panelHeight - edge))}px`;
+}
+
+function positionActiveMobileDetails() {
+  if (!activeMobileDetailsPortal) return;
+  if (window.innerWidth > 768) {
+    restoreMobileDetailsPanel(activeMobileDetailsPortal);
+    return;
+  }
+  placeMobileDetailsPanel(activeMobileDetailsPortal);
+}
+
+window.addEventListener('resize', positionActiveMobileDetails);
+window.addEventListener('scroll', positionActiveMobileDetails, true);
+window.visualViewport?.addEventListener('resize', positionActiveMobileDetails);
+window.visualViewport?.addEventListener('scroll', positionActiveMobileDetails);
+
 document.addEventListener('toggle', event => {
   const details = event.target;
   if (!(details instanceof HTMLDetailsElement) || !details.matches('.bus-card-details')) return;
@@ -234,15 +316,28 @@ document.addEventListener('toggle', event => {
     });
   }
   card?.classList.toggle('details-open', details.open);
+  details.classList.remove('opens-up');
+  if (details.open) {
+    if (window.matchMedia('(max-width: 768px)').matches) {
+      if (activeMobileDetailsPortal && activeMobileDetailsPortal !== details) restoreMobileDetailsPanel(activeMobileDetailsPortal);
+      const panel = details.querySelector('.bus-details-panel');
+      if (panel) {
+        const placeholder = document.createComment('trip-details-panel');
+        panel.before(placeholder);
+        document.body.append(panel);
+        panel.classList.add('mobile-trip-details-overlay');
+        mobileDetailsPortals.set(details, { panel, placeholder });
+        activeMobileDetailsPortal = details;
+        requestAnimationFrame(() => placeMobileDetailsPanel(details));
+      }
+    }
+    requestAnimationFrame(() => {
+      const panel = details.querySelector('.bus-details-panel');
+      if (panel && window.innerWidth > 768 && panel.getBoundingClientRect().bottom > window.innerHeight - 16) details.classList.add('opens-up');
+    });
+  } else restoreMobileDetailsPanel(details);
   document.querySelectorAll('.direction-column').forEach(column => {
     column.classList.toggle('details-open', Boolean(column.querySelector('.bus-card-details[open]')));
-  });
-  details.classList.remove('opens-up');
-  if (details.open && window.innerWidth > 768) requestAnimationFrame(() => {
-    const panel = details.querySelector('.bus-details-panel');
-    if (!panel) return;
-    const bounds = panel.getBoundingClientRect();
-    details.classList.toggle('opens-up', bounds.bottom > window.innerHeight - 16 && bounds.top > 16);
   });
 }, true);
 
@@ -418,6 +513,7 @@ function renderBusContent(data) {
   const t = UI_TRANSLATIONS[state.lang];
 
   if (!container || !data) return;
+  if (activeMobileDetailsPortal) restoreMobileDetailsPanel(activeMobileDetailsPortal);
 
   const totalMatched = data.totalMatched ?? 0;
   if (resultsCountEl) {
@@ -453,7 +549,7 @@ function renderBusContent(data) {
               <div class="col-header-icon dep-icon">
                 <i class="fas fa-arrow-up"></i>
               </div>
-              <div>
+              <div class="col-header-text">
                 <h3 class="col-header-title">${escapeHtml(t.departuresColTitle)}</h3>
                 <p class="col-header-desc">${escapeHtml(t.departuresColSub)}</p>
               </div>
@@ -475,7 +571,7 @@ function renderBusContent(data) {
               <div class="col-header-icon arr-icon">
                 <i class="fas fa-arrow-down"></i>
               </div>
-              <div>
+              <div class="col-header-text">
                 <h3 class="col-header-title">${escapeHtml(t.arrivalsColTitle)}</h3>
                 <p class="col-header-desc">${escapeHtml(t.arrivalsColSub)}</p>
               </div>
@@ -505,7 +601,7 @@ function renderBusContent(data) {
           <div class="direction-column-header dep-col-header">
             <div class="col-header-left">
               <div class="col-header-icon dep-icon"><i class="fas fa-arrow-up"></i></div>
-              <div>
+              <div class="col-header-text">
                 <h3 class="col-header-title">${escapeHtml(t.departuresColTitle)}</h3>
                 <p class="col-header-desc">${escapeHtml(t.departuresColSub)}</p>
               </div>
@@ -529,7 +625,7 @@ function renderBusContent(data) {
           <div class="direction-column-header arr-col-header">
             <div class="col-header-left">
               <div class="col-header-icon arr-icon"><i class="fas fa-arrow-down"></i></div>
-              <div>
+              <div class="col-header-text">
                 <h3 class="col-header-title">${escapeHtml(t.arrivalsColTitle)}</h3>
                 <p class="col-header-desc">${escapeHtml(t.arrivalsColSub)}</p>
               </div>
@@ -576,10 +672,13 @@ function renderBusCard(bus) {
 
   let bookingHtml = '';
   if (bus.bookingPhone) {
-    const phones = bus.bookingPhone.split('|').map(p => p.trim()).filter(Boolean);
+    const phones = (Array.isArray(bus.bookingPhone) ? bus.bookingPhone : String(bus.bookingPhone).split('|'))
+      .map(p => String(p).trim()).filter(Boolean);
     phones.forEach(phone => {
+      const dialNumber = phone.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
+      if (!dialNumber) return;
       bookingHtml += `
-        <a href="tel:${escapeHtml(phone.replace(/\s+/g, ''))}" class="glass-btn glass-btn-success glass-btn-sm" title="${escapeHtml(t.callBtn)}">
+        <a href="tel:${escapeHtml(dialNumber)}" class="glass-btn glass-btn-success glass-btn-sm" title="${escapeHtml(t.callBtn)}">
           <i class="fas fa-phone-alt"></i> ${escapeHtml(phone)}
         </a>
       `;
@@ -605,8 +704,9 @@ function renderBusCard(bus) {
   return `
     <article class="bus-card bus-strip" id="card-${bus.id}">
       <div class="strip-time-col">
+        <span class="strip-time-caption">${isEn ? 'TIME' : 'වේලාව'}</span>
         <span class="dep-time">${escapeHtml(bus.time)}</span>
-        <span class="route-pill">${escapeHtml(bus.route || (isEn ? 'Route' : 'මාර්ගය'))}</span>
+        <span class="route-pill"><i class="fas fa-route" aria-hidden="true"></i>${escapeHtml(bus.route || (isEn ? 'Route' : 'මාර්ගය'))}</span>
       </div>
 
       <div class="strip-main-col">
@@ -614,7 +714,7 @@ function renderBusCard(bus) {
           <span class="bus-destination">${escapeHtml(destination)}</span>
           <span class="strip-dir-tag">${directionIcon}</span>
         </div>
-        <div class="strip-meta-line"><span class="strip-bus-name"><strong>${escapeHtml(busName)}</strong></span></div>
+        <div class="strip-meta-line"><i class="fas fa-bus strip-bus-icon" aria-hidden="true"></i><span class="strip-bus-name"><strong>${escapeHtml(busName)}</strong></span></div>
       </div>
 
       <div class="strip-right-col">
@@ -623,10 +723,16 @@ function renderBusCard(bus) {
           ${serviceBadge}
         </div>
         <details class="bus-card-details">
-          <summary>${isEn ? 'Details' : 'විස්තර'}</summary>
+          <summary aria-label="${isEn ? 'Show trip details' : 'ගමන් විස්තර පෙන්වන්න'}"><i class="fas fa-circle-info" aria-hidden="true"></i><span>${isEn ? 'Details' : 'විස්තර'}</span></summary>
           <div class="bus-details-panel">
+            <div class="bus-details-heading">
+              <span class="bus-details-title"><i class="fas fa-bus" aria-hidden="true"></i>${isEn ? 'Trip details' : 'ගමන් විස්තර'}</span>
+              <span class="bus-details-time"><i class="far fa-clock" aria-hidden="true"></i>${escapeHtml(bus.time)} · ${escapeHtml(bus.route || '')}</span>
+            </div>
             <div class="bus-details-grid">
               ${bus.busNumber && bus.busNumber !== '-' ? `<span><strong>${isEn ? 'Bus' : 'බස් රථය'}</strong>${escapeHtml(bus.busNumber)}</span>` : ''}
+              <span><strong>${isEn ? 'Operator' : 'ධාවකයා'}</strong>${escapeHtml(bus.operator || (isEn ? 'Not listed' : 'සඳහන් නැත'))}</span>
+              <span><strong>${isEn ? 'Service' : 'සේවාව'}</strong>${escapeHtml(bus.serviceType || (isEn ? 'Not listed' : 'සඳහන් නැත'))}</span>
               <span><strong>${isEn ? 'Direction' : 'දිශාව'}</strong>${directionIcon}</span>
               ${via ? `<span><strong>${isEn ? 'Via' : 'හරහා'}</strong>${escapeHtml(via)}</span>` : ''}
               ${notes ? `<span class="bus-detail-note"><strong>${isEn ? 'Note' : 'සටහන'}</strong>${escapeHtml(notes)}</span>` : ''}
@@ -928,7 +1034,10 @@ function applyLanguageUI() {
   const t = UI_TRANSLATIONS[state.lang];
 
   setText('brandTitle', t.appTitle);
-  setText('brandSubtitle', `<i class="fas fa-map-marker-alt" style="color: #f87171;"></i> <span>${escapeHtml(t.appSubtitle)}</span>`, true);
+  setText('brandSubtitleFull', t.appSubtitle);
+  setText('brandSubtitleMobile', state.lang === 'si' ? 'ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ' : 'Embilipitiya Central Bus Station');
+  setText('sidebarBrandTitle', t.appTitle);
+  setText('sidebarBrandSubtitleText', state.lang === 'si' ? 'ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ' : 'Embilipitiya Central Bus Station');
   setText('installAppBtnText', t.installAppBtn);
   setText('staffLoginBtnText', t.staffLoginBtn);
   setText('adminPanelBtnText', t.adminPanelBtn);
@@ -1061,6 +1170,8 @@ function applyLanguageUI() {
   setText('faresSectionTitleText', t.faresTitle);
   const fInput = document.getElementById('faresSearchInput');
   if (fInput) fInput.placeholder = t.faresSearchPlaceholder;
+  setText('faresPerPageLabel', state.lang === 'en' ? 'Rows per page' : 'පිටුවකට පේළි');
+  document.getElementById('faresPerPageSelect')?.setAttribute('aria-label', state.lang === 'en' ? 'Fare rows per page' : 'පිටුවකට ගාස්තු පේළි');
 
   setText('calcTitleText', `<i class="fas fa-calculator"></i> ${t.calcTitle}`, true);
   setText('calcSelectLabel', t.calcSelectLabel);
@@ -1159,6 +1270,16 @@ window.setViewMode = function(mode) {
 // Reset Filters
 window.resetFilters = function() {
   const t = UI_TRANSLATIONS[state.lang];
+  if (document.getElementById('applyFiltersBtn') && document.getElementById('filterModal')?.classList.contains('active')) {
+    document.getElementById('searchInput').value = '';
+    document.querySelectorAll('.time-chip-btn').forEach(btn => btn.classList.remove('active'));
+    document.getElementById('directionFilterSelect').value = 'all';
+    document.getElementById('serviceFilterSelect').value = 'all';
+    document.getElementById('operatorFilterSelect').value = 'all';
+    document.getElementById('sortSelect').value = 'time';
+    syncFilterDraft();
+    return;
+  }
   state.searchQuery = '';
   state.directionFilter = 'all';
   state.serviceFilter = 'all';
@@ -1197,8 +1318,9 @@ window.toggleSidebar = function(force) {
 
 // Filter Popup Modal Controls
 window.openFilterModal = function() {
+  syncFilterDraft();
   document.getElementById('filterModal')?.classList.add('active');
-  const initial = document.querySelector('#filterModal [data-dialog-initial-focus]');
+  const initial = document.querySelector('#filterModal .themed-select-trigger[data-dialog-initial-focus]');
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (document.getElementById('filterModal')?.classList.contains('active')) initial?.focus({ preventScroll: true });
   }));
@@ -1277,6 +1399,7 @@ window.quickSelectTab = function(tabName) {
 
   syncTabButtonsActive();
   syncMobileNavActive();
+  window.syncPublicSinglishPlacement?.();
 
   if (window.innerWidth <= 768) {
     toggleSidebar(false);
@@ -1317,6 +1440,14 @@ function syncMobileNavActive() {
 
 // Quick Time Search Chip Toggle
 window.applyQuickSearch = function(term) {
+  if (document.getElementById('filterModal')?.classList.contains('active')) {
+    const input = document.getElementById('searchInput');
+    const current = input?.value.trim().toLowerCase() || '';
+    if (input) input.value = current === term.toLowerCase() ? '' : term;
+    syncTimeChipButtons();
+    syncFilterDraft();
+    return;
+  }
   const sInput = document.getElementById('searchInput');
   const isSame = state.searchQuery.trim().toLowerCase() === term.toLowerCase();
   const nextVal = isSame ? '' : term;
@@ -1337,7 +1468,9 @@ window.applyQuickSearch = function(term) {
 };
 
 function syncTimeChipButtons() {
-  const q = state.searchQuery.trim().toLowerCase();
+  const q = (document.getElementById('filterModal')?.classList.contains('active')
+    ? document.getElementById('searchInput')?.value
+    : state.searchQuery || '').trim().toLowerCase();
   document.querySelectorAll('.time-chip-btn').forEach(btn => {
     const onClickAttr = btn.getAttribute('onclick') || '';
     const m = onClickAttr.match(/applyQuickSearch\('([^']+)'\)/);
@@ -1453,48 +1586,28 @@ function setupEventListeners() {
   const dirSelect = document.getElementById('directionFilterSelect');
   if (dirSelect) {
     dirSelect.addEventListener('change', (e) => {
-      state.directionFilter = e.target.value;
-      state.gridPage = 1;
-      state.depPage = 1;
-      state.arrPage = 1;
-      updateActiveFilterBadge();
-      fetchBuses(false);
+      syncFilterDraft();
     });
   }
 
   const srvSelect = document.getElementById('serviceFilterSelect');
   if (srvSelect) {
     srvSelect.addEventListener('change', (e) => {
-      state.serviceFilter = e.target.value;
-      state.gridPage = 1;
-      state.depPage = 1;
-      state.arrPage = 1;
-      updateActiveFilterBadge();
-      fetchBuses(false);
+      syncFilterDraft();
     });
   }
 
   const oprSelect = document.getElementById('operatorFilterSelect');
   if (oprSelect) {
     oprSelect.addEventListener('change', (e) => {
-      state.operatorFilter = e.target.value;
-      state.gridPage = 1;
-      state.depPage = 1;
-      state.arrPage = 1;
-      updateActiveFilterBadge();
-      fetchBuses(false);
+      syncFilterDraft();
     });
   }
 
   const sortSelect = document.getElementById('sortSelect');
   if (sortSelect) {
     sortSelect.addEventListener('change', (e) => {
-      state.sortBy = e.target.value;
-      state.gridPage = 1;
-      state.depPage = 1;
-      state.arrPage = 1;
-      updateActiveFilterBadge();
-      fetchBuses(false);
+      syncFilterDraft();
     });
   }
 }
@@ -1622,11 +1735,12 @@ function initDesktopSinglishKeyboard() {
   let resizeTimer = null;
 
   function syncDesktopSinglish() {
-    const wrapper = document.getElementById('searchInputWrapper');
-    const embedSlot = document.getElementById('singlishSearchEmbed');
+    const mainWrapper = document.getElementById('searchInputWrapper');
+    const faresWrapper = document.getElementById('faresSearchInput')?.closest('.search-input-wrapper');
 
     if (!isDesktop()) {
-      if (wrapper) wrapper.classList.remove('has-singlish-toggle');
+      mainWrapper?.classList.remove('has-singlish-toggle');
+      faresWrapper?.classList.remove('has-singlish-toggle');
       if (window.singlishToSinhala && typeof window.singlishToSinhala.disable === 'function' && window.singlishToSinhala.isEnabled()) {
         window.singlishToSinhala.disable();
       }
@@ -1642,17 +1756,22 @@ function initDesktopSinglishKeyboard() {
     }
 
     const toggleEl = document.getElementById('sinhala-toggle-container');
+    const isFaresSearch = state.activeTab === 'fares';
+    const wrapper = isFaresSearch ? faresWrapper : mainWrapper;
+    const embedSlot = document.getElementById(isFaresSearch ? 'faresSinglishSearchEmbed' : 'singlishSearchEmbed');
     if (toggleEl && embedSlot && wrapper) {
       if (toggleEl.parentElement !== embedSlot) {
         embedSlot.appendChild(toggleEl);
       }
-      wrapper.classList.add('has-singlish-toggle');
+      mainWrapper?.classList.toggle('has-singlish-toggle', !isFaresSearch);
+      faresWrapper?.classList.toggle('has-singlish-toggle', isFaresSearch);
     }
 
     bindSinglishSearchInputSync(document.getElementById('searchInput'));
     bindSinglishSearchInputSync(document.getElementById('faresSearchInput'));
   }
 
+  window.syncPublicSinglishPlacement = syncDesktopSinglish;
   syncDesktopSinglish();
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);

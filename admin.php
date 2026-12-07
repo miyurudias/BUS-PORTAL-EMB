@@ -15,7 +15,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
   <script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}</script>
   <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="assets/vendor/singlish-to-sinhala-1.3.5/sinhala-toggle.css">
-  <link rel="stylesheet" href="styles.css?v=ui19">
+  <link rel="stylesheet" href="styles.css?v=ui52">
   <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 </head>
@@ -33,7 +33,10 @@ $isAdmin = ($currentUser['role'] === 'admin');
           <img src="icons/logo.svg" alt="EMB BUSES Logo" class="brand-svg-logo">
         </div>
         <div>
-          <h1 class="brand-title" id="adminBrandTitle">පාලන පුවරුව (Admin &amp; Staff Panel)</h1>
+          <h1 class="brand-title" id="adminBrandTitle">
+            <span class="admin-brand-full" id="adminBrandTitleFull">පාලන පුවරුව (Admin &amp; Staff Panel)</span>
+            <span class="admin-brand-compact" id="adminBrandTitleCompact"><?php echo $isAdmin ? 'System Administrator' : 'Staff Member'; ?></span>
+          </h1>
           <div class="brand-subtitle">
             <span class="staff-user-pill" id="headerStaffPill">
               <i class="fas fa-id-badge"></i>
@@ -44,7 +47,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
         </div>
       </div>
 
-      <div class="header-actions">
+      <div class="header-actions admin-header-actions">
         <!-- Language Switcher -->
         <div class="lang-switcher-glass">
           <button class="lang-btn active" id="langBtnSi" onclick="setAdminLanguage('si')">සිංහල</button>
@@ -227,14 +230,10 @@ $isAdmin = ($currentUser['role'] === 'admin');
             <select id="admFareRouteFilter" class="glass-select" aria-label="Filter fares by route">
               <option value="all">All Routes</option>
             </select>
-            <select id="admFarePerPage" class="glass-select glass-select-sm" aria-label="Fare records per page">
-              <option value="15" selected>15 / page</option>
-              <option value="25">25 / page</option>
-              <option value="50">50 / page</option>
-            </select>
-            <div class="search-input-wrapper" style="min-width: 220px;">
+            <div class="search-input-wrapper fare-search-wrapper">
               <i class="fas fa-search search-icon"></i>
               <input type="text" id="admFareSearch" class="glass-input" aria-label="Search fares" placeholder="Search fares...">
+              <div class="singlish-search-embed" id="adminFareSinglishSearchEmbed" aria-label="Sinhala typing assistance"></div>
             </div>
             <button class="glass-btn glass-btn-primary" onclick="openFareModal()">
               <i class="fas fa-plus-circle"></i>
@@ -258,7 +257,17 @@ $isAdmin = ($currentUser['role'] === 'admin');
             <tbody id="admFareTableBody"></tbody>
           </table>
         </div>
-        <div id="admFarePagination" class="pagination-container"></div>
+        <div class="fares-pagination-footer">
+          <label class="fare-page-size-control" for="admFarePerPage">
+            <span id="admFarePerPageLabel">Rows per page</span>
+            <select id="admFarePerPage" class="glass-select glass-select-sm" aria-label="Fare records per page">
+              <option value="15" selected>15</option>
+              <option value="25">25</option>
+              <option value="50">50</option>
+            </select>
+          </label>
+          <div id="admFarePagination" class="pagination-container"></div>
+        </div>
       </div>
     </section>
 
@@ -707,8 +716,9 @@ $isAdmin = ($currentUser['role'] === 'admin');
   </script>
   <script>window.SINGLISH_NO_AUTO_INIT = true;</script>
   <script src="assets/vendor/singlish-to-sinhala-1.3.5/singlish-to-sinhala.min.js"></script>
-  <script src="translations.js?v=ui19"></script>
-  <script src="admin.js?v=ui19"></script>
-  <script src="interface.js?v=ui19"></script>
+  <script src="translations.js?v=ui52"></script>
+  <script src="dropdowns.js?v=ui52"></script>
+  <script src="admin.js?v=ui52"></script>
+  <script src="interface.js?v=ui52"></script>
 </body>
 </html>

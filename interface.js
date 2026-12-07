@@ -29,7 +29,7 @@
       // below keeps a fallback for browsers that apply inert/display later.
       initial?.focus({ preventScroll: true });
       requestAnimationFrame(() => {
-        if (active === next && next.classList.contains('active')) initial?.focus();
+        if (active === next && next.classList.contains('active')) initial?.focus({ preventScroll: true });
       });
     }
     active = next;
@@ -160,6 +160,9 @@
   const help = document.getElementById('passengerHelp');
   if (!help) return;
   const invitation = document.getElementById('helpInvitation');
+  let journeyStep = 0;
+  let renderJourney = () => {};
+  let steps = [];
   const sidebar = document.getElementById('appSidebar');
   const menuButtons = [...document.querySelectorAll('[aria-controls="appSidebar"]')];
   new MutationObserver(() => {
@@ -209,27 +212,66 @@
       mobileBooking: english ? 'Booking' : 'වෙන්කිරීම්',
       mobileMore: english ? 'More' : 'තවත්',
       helpLabel: english ? 'Help' : 'උදව්',
-      helpTitle: english ? 'Using EMB Buses' : 'EMB Buses භාවිතය',
+      helpTitle: english ? 'Plan your bus journey' : 'ඔබේ බස් ගමන සැලසුම් කරගන්න',
+      helpKicker: english ? 'QUICK START · 3 STEPS' : 'ඉක්මන් මඟපෙන්වීම · පියවර 3ක්',
+      helpIntro: english ? 'From finding a bus to choosing the right departure.' : 'බස් රථයක් සොයාගැනීමේ සිට සුදුසු පිටත්වීම තෝරාගැනීම දක්වා.',
       helpInvitationText: english ? 'First time here?' : 'පළමු වරට පැමිණියාද?',
-      startHelp: english ? 'New here? View guide' : 'භාවිත මාර්ගෝපදේශය',
-      skipHelp: english ? 'Dismiss' : 'වසන්න',
-      helpDone: english ? 'Done' : 'අවසන්',
+      helpInvitationHint: english ? 'Take a quick, visual tour of your journey.' : 'ඔබේ ගමන ගැන කෙටි දෘශ්‍ය මඟපෙන්වීමක් බලන්න.',
+      startHelp: english ? 'Show me how' : 'මඟ පෙන්වන්න',
+      helpClose: english ? '×' : '×',
+      helpBack: english ? 'Back' : 'ආපසු',
+      helpNext: english ? 'Next' : 'ඊළඟ',
+      helpFinish: english ? 'Start exploring' : 'ගවේෂණය අරඹන්න',
+      journeyStop1: english ? 'Find' : 'සොයන්න',
+      journeyStop2: english ? 'Compare' : 'සසඳන්න',
+      journeyStop3: english ? 'Go' : 'ගමන යන්න',
+      journeyAria: english ? 'Guide steps' : 'මඟපෙන්වීමේ පියවර',
       appUpdateText: english ? 'A new version is ready.' : 'යෙදුමේ නව සංස්කරණයක් සූදානම්.',
     };
-    Object.entries(labels).forEach(([id, value]) => { document.getElementById(id).textContent = value; });
+    Object.entries(labels).forEach(([id, value]) => { const element = document.getElementById(id); if (element) element.textContent = value; });
+    document.getElementById('helpClose').setAttribute('aria-label', english ? 'Close guide' : 'මඟපෙන්වීම වසන්න');
+    document.getElementById('skipHelp').setAttribute('aria-label', english ? 'Dismiss guide invitation' : 'මඟපෙන්වීම වසන්න');
     document.querySelector('[data-update-apply]').textContent = english ? 'Update now' : 'දැන් යාවත්කාලීන කරන්න';
     document.querySelector('[data-update-dismiss]').setAttribute('aria-label', english ? 'Dismiss app update' : 'යාවත්කාලීන දැනුම්දීම වසන්න');
     document.getElementById('searchInput').setAttribute('aria-label', english ? 'Search timetable' : 'කාලසටහන සොයන්න');
     quickDirection.replaceChildren(...[...filterDirection.options].map(option => option.cloneNode(true)));
     quickDirection.value = filterDirection.value;
-    const steps = english
-      ? ['Search by destination, route number, or time.', 'Use Filters to choose a direction or service type. Open Fares or Booking for your next step.', 'Open More to find installation options. Offline availability depends on data saved on this device.']
-      : ['ගමනාන්තය, මාර්ග අංකය හෝ වේලාව අනුව සොයන්න.', 'දිශාව හෝ සේවා වර්ගය තේරීමට පෙරහන් භාවිත කරන්න. ගාස්තු සහ ආසන වෙන්කිරීම්ද මෙහි ඇත.', 'ස්ථාපන විකල්ප සඳහා තවත් මෙනුව විවෘත කරන්න.'];
-    document.getElementById('helpSteps').replaceChildren(...steps.map(step => {
-      const item = document.createElement('li');
-      item.textContent = step;
-      return item;
-    }));
+    document.getElementById('journeyDots').setAttribute('aria-label', labels.journeyAria);
+    const journey = english ? [
+      { title: 'Find your bus', body: 'Search by destination, route number, or departure time. Results update as you type.', example: '<i class="fas fa-magnifying-glass"></i><span>Try <strong>Colombo</strong>, <strong>122</strong>, or <strong>18:30</strong></span>' },
+      { title: 'Compare departures', body: 'Check the next bus, route, service type, and departure time. Use Filters to narrow the results.', example: '<i class="fas fa-clock"></i><span>Compare the next departure and service before you choose.</span>' },
+      { title: 'Choose your next step', body: 'Open a route for its timetable and fare details. Use the Fares or Booking sections when you are ready.', example: '<i class="fas fa-route"></i><span>Route details <b>→</b> fare or booking</span>' },
+    ] : [
+      { title: 'බස් රථය සොයාගන්න', body: 'ගමනාන්තය, මාර්ග අංකය හෝ පිටත්වන වේලාව ඇතුළත් කරන්න. ඔබ ටයිප් කරන විට ප්‍රතිඵල යාවත්කාලීන වේ.', example: '<i class="fas fa-magnifying-glass"></i><span><strong>කොළඹ</strong>, <strong>122</strong> හෝ <strong>18:30</strong> සොයන්න</span>' },
+      { title: 'පිටත්වීම් සසඳන්න', body: 'මීළඟ බසය, මාර්ගය, සේවා වර්ගය සහ පිටත්වන වේලාව බලන්න. ප්‍රතිඵල සීමා කිරීමට පෙරහන් භාවිත කරන්න.', example: '<i class="fas fa-clock"></i><span>තෝරාගැනීමට පෙර වේලාව සහ සේවා වර්ගය සසඳන්න.</span>' },
+      { title: 'ඊළඟ පියවර තෝරන්න', body: 'කාලසටහන සහ ගාස්තු බැලීමට මාර්ගයක් විවෘත කරන්න. සූදානම් වූ විට ගාස්තු හෝ වෙන්කිරීම් කොටසට යන්න.', example: '<i class="fas fa-route"></i><span>මාර්ග විස්තර <b>→</b> ගාස්තු හෝ වෙන්කිරීම්</span>' },
+    ];
+    document.getElementById('helpInvitationHint').textContent = labels.helpInvitationHint;
+    steps = journey;
+    renderJourney = () => {
+      const step = steps[journeyStep];
+      document.getElementById('journeyStepCount').textContent = `${journeyStep + 1} / ${steps.length}`;
+      document.getElementById('journeyStepTitle').textContent = step.title;
+      document.getElementById('journeyStepBody').textContent = step.body;
+      document.getElementById('journeyExample').innerHTML = step.example;
+      document.getElementById('helpBack').textContent = labels.helpBack;
+      document.getElementById('helpBack').disabled = journeyStep === 0;
+      document.getElementById('helpNext').textContent = journeyStep === steps.length - 1 ? labels.helpFinish : labels.helpNext;
+      document.getElementById('journeyTrackFill').style.transform = `scaleX(${journeyStep > 0 ? 1 : 0})`;
+      document.getElementById('journeyTrackFill2').style.transform = `scaleX(${journeyStep > 1 ? 1 : 0})`;
+      document.getElementById('journeyBus').style.left = journeyStep > 0 ? '100%' : '0%';
+      document.getElementById('journeyBus2').style.left = journeyStep > 1 ? '100%' : '0%';
+      document.querySelectorAll('.journey-stop').forEach((stop, index) => stop.classList.toggle('is-reached', index <= journeyStep));
+      document.getElementById('journeyDots').replaceChildren(...steps.map((_, index) => {
+        const dot = document.createElement('button');
+        dot.type = 'button'; dot.className = `journey-dot${index === journeyStep ? ' is-active' : ''}`;
+        dot.setAttribute('aria-label', `${index + 1} / ${steps.length}`);
+        dot.setAttribute('aria-current', index === journeyStep ? 'step' : 'false');
+        dot.addEventListener('click', () => { journeyStep = index; renderJourney(); });
+        return dot;
+      }));
+    };
+    renderJourney();
   }
   function dismissHelp() {
     invitation.hidden = true;
@@ -239,8 +281,15 @@
   try { seen = !!localStorage.getItem('emb_help_seen'); } catch {}
   invitation.hidden = seen;
   document.getElementById('skipHelp').addEventListener('click', dismissHelp);
-  document.getElementById('startHelp').addEventListener('click', () => help.showModal());
-  document.getElementById('helpBtn').addEventListener('click', () => help.showModal());
+  const openHelp = () => { journeyStep = 0; renderJourney(); help.showModal(); };
+  document.getElementById('startHelp').addEventListener('click', openHelp);
+  document.getElementById('helpBtn').addEventListener('click', openHelp);
+  document.getElementById('helpClose').addEventListener('click', () => help.close());
+  document.getElementById('helpBack').addEventListener('click', () => { if (journeyStep > 0) { journeyStep--; renderJourney(); } });
+  document.getElementById('helpNext').addEventListener('click', () => {
+    if (journeyStep < steps.length - 1) { journeyStep++; renderJourney(); }
+    else help.close();
+  });
   help.addEventListener('close', dismissHelp);
   new MutationObserver(translate).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   translate();

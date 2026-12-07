@@ -49,7 +49,7 @@ const UI_TRANSLATIONS = {
     approxDistExpressway: "215 km",
     accessExpressway: "බරවකුඹුක හරහා",
     approxTimeExpressway: "පැය 2 විනාඩි 15 - 30",
-    noticeText: "<strong>වැදගත් මගී උපදෙස:</strong> සාමාන්‍ය මාර්ගය ඔස්සේ පිටකොටුව දක්වාම ගමන්ගන්නා මගියෙක්ට සහ පිටකොටුවෙන් බස් රථයට ගොඩවෙන මගියෙක්ට <strong>මාර්ග අංක 03 පරණ පාර</strong> ඔස්සේ ධාවනය වන බස් රථයක් තෝරාගැනීමෙන් <strong>කාලයත් (පැය භාගයකට වඩා) මුදලත් (රු. 69.00)</strong> දෙකම ඉතිරි කර ගත හැකි වේ.",
+    noticeText: "<strong>වැදගත් මගී උපදෙස</strong><span>පිටකොටුව දක්වා සම්පූර්ණ ගමන සඳහා සාමාන්‍ය සේවා අතරින් 03 මාර්ගය තෝරාගැනීමෙන්</span><span class=\"advice-savings\"><b><i class=\"far fa-clock\" aria-hidden=\"true\"></i> විනාඩි 30කට වැඩි</b><b><i class=\"fas fa-coins\" aria-hidden=\"true\"></i> රු. 69ක්</b></span><span>122 මාර්ගයට සාපේක්ෂව ඉතිරි කරගත හැක.</span>",
 
     // Upcoming Main Route Cards & Next Bus Widget
     upRoute03: "03 පරණ පාර",
@@ -257,7 +257,7 @@ const UI_TRANSLATIONS = {
     approxDistExpressway: "215 km",
     accessExpressway: "Via Barawakumbuka",
     approxTimeExpressway: "2 hrs 15 - 30 mins",
-    noticeText: "<strong>Important Passenger Advice:</strong> For passengers traveling all the way to/from Pettah via normal routes, selecting <strong>Route 03 (Low-Level Road)</strong> saves both <strong>time (over 30 minutes) and money (Rs. 69.00)</strong> compared to Route 122.",
+    noticeText: "<strong>Best value for a full trip to Pettah</strong><span>On normal services, Route 03 can save you</span><span class=\"advice-savings\"><b><i class=\"far fa-clock\" aria-hidden=\"true\"></i> 30+ minutes</b><b><i class=\"fas fa-coins\" aria-hidden=\"true\"></i> Rs. 69</b></span><span>compared with Route 122.</span>",
 
     // Upcoming Main Route Cards & Next Bus Widget
     upRoute03: "03 Low-Level Road",

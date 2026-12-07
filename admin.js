@@ -174,7 +174,7 @@ window.setAdminLanguage = function(lang, notify = true) {
   const isEn = lang === 'en';
   const isAdm = window.ADMIN_BOOT?.user?.role === 'admin';
   const map = {
-    adminBrandTitle: isEn ? 'Admin & Staff Control Panel' : 'පාලන පුවරුව (Admin & Staff Panel)',
+    adminBrandTitleFull: isEn ? 'Admin & Staff Control Panel' : 'පාලන පුවරුව (Admin & Staff Panel)',
     viewPublicBtnText: isEn ? 'View Passenger Portal' : 'මගී ද්වාරය බලන්න',
     adminLogoutText: isEn ? 'Logout' : 'පිටවීම',
     admLblTotal: isEn ? 'Total Buses' : 'සමස්ත බස් වාර',
@@ -225,6 +225,10 @@ window.setAdminLanguage = function(lang, notify = true) {
     admFarePerPage: 'පිටුවකට ගාස්තු ගණන', admFareSearch: 'ගාස්තු සොයන්න', admBusSearch: 'බස් කාලසටහන් සොයන්න'
   };
   for (const [id, label] of Object.entries(ariaMap)) document.getElementById(id)?.setAttribute('aria-label', label);
+  const perPageLabel = document.getElementById('admFarePerPageLabel');
+  if (perPageLabel) perPageLabel.textContent = isEn ? 'Rows per page' : 'පිටුවකට පේළි';
+  const fareSearch = document.getElementById('admFareSearch');
+  if (fareSearch) fareSearch.placeholder = isEn ? 'Search route, destination, or fare…' : 'මාර්ගය, ගමනාන්තය හෝ ගාස්තුව සොයන්න…';
   applyTheme(admState.theme);
 
   renderAdminBusTable();
@@ -245,6 +249,7 @@ window.switchAdminTab = function(tab) {
   document.querySelectorAll('.admin-panel-section').forEach(sec => {
     sec.style.display = sec.id === `panel-${tab}` ? 'block' : 'none';
   });
+  window.refreshAdminSinglishPlacement?.();
 };
 
 const adminTabs = [...document.querySelectorAll('[data-admin-tab]')];
@@ -335,15 +340,17 @@ function renderAdminBusTable(pagination) {
           <div>${escapeHtml(b.updatedBy || 'system')}</div>
         </td>
         <td style="text-align:right; white-space:nowrap;">
-          <button type="button" class="glass-btn glass-btn-sm fb-row-btn" onclick="openFbCaptionModal('single', ${b.id})" title="FB Post Caption Summary" aria-label="${admState.lang === 'en' ? 'Create Facebook caption' : 'Facebook සටහන සකස් කරන්න'}">
+          <div class="admin-row-actions">
+          <button type="button" class="glass-btn glass-btn-sm glass-btn-icon admin-row-action-btn fb-row-btn" onclick="openFbCaptionModal('single', ${b.id})" title="FB Post Caption Summary" aria-label="${admState.lang === 'en' ? 'Create Facebook caption' : 'Facebook සටහන සකස් කරන්න'}">
             <i class="fab fa-facebook-f"></i>
           </button>
-          <button type="button" class="glass-btn glass-btn-sm" onclick="openBusModal(${b.id})" title="Edit" aria-label="${admState.lang === 'en' ? 'Edit bus schedule' : 'බස් කාලසටහන සංස්කරණය කරන්න'}">
+          <button type="button" class="glass-btn glass-btn-sm glass-btn-icon admin-row-action-btn" onclick="openBusModal(${b.id})" title="Edit" aria-label="${admState.lang === 'en' ? 'Edit bus schedule' : 'බස් කාලසටහන සංස්කරණය කරන්න'}">
             <i class="fas fa-pen"></i>
           </button>
-          <button type="button" class="glass-btn glass-btn-danger glass-btn-sm" onclick="deleteBusRecord(${b.id})" title="Delete" aria-label="${admState.lang === 'en' ? 'Delete bus schedule' : 'බස් කාලසටහන මකන්න'}">
+          <button type="button" class="glass-btn glass-btn-danger glass-btn-sm glass-btn-icon admin-row-action-btn" onclick="deleteBusRecord(${b.id})" title="Delete" aria-label="${admState.lang === 'en' ? 'Delete bus schedule' : 'බස් කාලසටහන මකන්න'}">
             <i class="fas fa-trash-alt"></i>
           </button>
+          </div>
         </td>
       </tr>
     `;
@@ -487,7 +494,7 @@ async function loadAdminFares() {
     const routeSel = document.getElementById('admFareRouteFilter');
     if (routeSel && data.routes) {
       const prev = admState.fareRoute;
-      routeSel.innerHTML = '<option value="all">All Routes</option>'
+      routeSel.innerHTML = `<option value="all">${admState.lang === 'si' ? 'සියලුම මාර්ග' : 'All routes'}</option>`
         + data.routes.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('');
       routeSel.value = data.routes.includes(prev) ? prev : 'all';
     }
@@ -1453,6 +1460,7 @@ function initDesktopSinglishKeyboard() {
     const searchWrapper = searchInput?.closest('.search-input-wrapper');
     if (!isDesktop()) {
       searchWrapper?.classList.remove('has-singlish-toggle');
+      document.getElementById('admFareSearch')?.closest('.search-input-wrapper')?.classList.remove('has-singlish-toggle');
       if (window.singlishToSinhala && typeof window.singlishToSinhala.disable === 'function' && window.singlishToSinhala.isEnabled()) {
         window.singlishToSinhala.disable();
       }
@@ -1479,10 +1487,30 @@ function initDesktopSinglishKeyboard() {
     const toggleEl = document.getElementById('sinhala-toggle-container');
     if (!toggleEl) return;
     const activeModal = document.querySelector('.modal-overlay.active');
-    const destination = activeModal || document.body;
+    const focusedSearch = document.activeElement?.closest('#admBusSearch, #admFareSearch');
+    const activeSearch = focusedSearch || (admState.activeTab === 'fares'
+      ? document.getElementById('admFareSearch')
+      : admState.activeTab === 'buses'
+        ? document.getElementById('admBusSearch')
+        : null);
+    const destination = activeModal || (activeSearch?.id === 'admFareSearch'
+      ? document.getElementById('adminFareSinglishSearchEmbed')
+      : activeSearch?.id === 'admBusSearch'
+        ? document.getElementById('adminSinglishSearchEmbed')
+        : document.body);
+    if (!destination) return;
+    if (!toggleEl.dataset.modalClickBoundary) {
+      toggleEl.dataset.modalClickBoundary = 'true';
+      toggleEl.addEventListener('click', event => {
+        if (document.querySelector('.modal-overlay.active')) event.stopPropagation();
+      });
+    }
     if (toggleEl.parentElement !== destination) destination.appendChild(toggleEl);
     toggleEl.classList.toggle('admin-modal-typing-helper', Boolean(activeModal));
-    toggleEl.hidden = !activeModal;
+    const showInSearch = Boolean(activeSearch) && !activeModal;
+    toggleEl.hidden = !activeModal && !showInSearch;
+    document.getElementById('admBusSearch')?.closest('.search-input-wrapper')?.classList.toggle('has-singlish-toggle', showInSearch && activeSearch.id === 'admBusSearch');
+    document.getElementById('admFareSearch')?.closest('.search-input-wrapper')?.classList.toggle('has-singlish-toggle', showInSearch && activeSearch.id === 'admFareSearch');
   }
 
   syncAdminSinglish();
@@ -1490,7 +1518,12 @@ function initDesktopSinglishKeyboard() {
   document.querySelectorAll('.modal-overlay').forEach(modal => modalObserver.observe(modal, { attributes: true, attributeFilter: ['class'] }));
   const helperObserver = new MutationObserver(placeAdminTypingHelper);
   helperObserver.observe(document.body, { childList: true });
+  window.refreshAdminSinglishPlacement = placeAdminTypingHelper;
   placeAdminTypingHelper();
+  requestAnimationFrame(placeAdminTypingHelper);
+  document.addEventListener('focusin', placeAdminTypingHelper);
+  document.addEventListener('focusout', () => setTimeout(placeAdminTypingHelper, 0));
+  document.querySelectorAll('[data-admin-tab]').forEach(tab => tab.addEventListener('click', () => setTimeout(placeAdminTypingHelper, 0)));
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => { syncAdminSinglish(); placeAdminTypingHelper(); }, 150);
