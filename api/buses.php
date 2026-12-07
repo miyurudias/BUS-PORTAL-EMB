@@ -222,6 +222,20 @@ function getBusDashboardSummary(PDO $pdo): array
 }
 
 if ($method === 'GET') {
+    if (($_GET['snapshot'] ?? '') === '1') {
+        $buses = $pdo->query('SELECT * FROM buses ORDER BY time ASC, id ASC')->fetchAll();
+        $fares = $pdo->query('SELECT * FROM fares ORDER BY segment ASC, id ASC')->fetchAll();
+        jsonResponse([
+            'success' => true,
+            'version' => 1,
+            'updatedAt' => $pdo->query('SELECT MAX(updated_at) FROM buses')->fetchColumn() ?: null,
+            'buses' => array_map('formatBusRow', $buses),
+            'fares' => array_map(static fn(array $row): array => [
+                'id' => (int)$row['id'], 'route' => $row['route'], 'segment' => $row['segment'],
+                'type' => $row['type'], 'typeCode' => $row['type_code'], 'fare' => (float)$row['fare'],
+            ], $fares),
+        ]);
+    }
     $mode = $_GET['mode'] ?? 'grid';
     $filters = [
         'tab' => $_GET['tab'] ?? 'all',

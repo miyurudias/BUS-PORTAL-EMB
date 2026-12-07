@@ -8,9 +8,10 @@ const state = {
   operatorFilter: 'all',
   sortBy: 'time',
   viewMode: localStorage.getItem('embilipitiya_view_mode') || 'side-by-side',
-  theme: localStorage.getItem('theme') === 'light' ? 'light' : 'dark',
+  theme: localStorage.getItem('theme') === 'dark' ? 'dark' : 'light',
   accent: 'purple',
   lang: localStorage.getItem('embilipitiya_lang') || 'si',
+  apiOnline: null,
 
   // Bus pagination state
   gridPage: 1,
@@ -28,6 +29,122 @@ const state = {
   calculatorFares: []
 };
 
+const publicFilters = [
+  ['direction', 'directionFilter', 'directionFilterSelect'],
+  ['service', 'serviceFilter', 'serviceFilterSelect'],
+  ['operator', 'operatorFilter', 'operatorFilterSelect'],
+  ['sort', 'sortBy', 'sortSelect'],
+];
+
+const offlineDb = new Promise((resolve, reject) => {
+  if (!('indexedDB' in window)) return reject(new Error('Offline storage unavailable'));
+  const request = indexedDB.open('emb-buses-data', 1);
+  request.onupgradeneeded = () => request.result.createObjectStore('snapshot');
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error);
+});
+
+async function snapshotRequest(mode, operation) {
+  const db = await offlineDb;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('snapshot', mode);
+    const request = operation(tx.objectStore('snapshot'));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function refreshOfflineSnapshot() {
+  try {
+    const response = await fetch('api/buses.php?snapshot=1', { cache: 'no-store' });
+    state.apiOnline = response.ok && response.headers.get('X-Offline-Cache') !== 'true';
+    const snapshot = await response.json();
+    if (!response.ok || !snapshot.success || snapshot.version !== 1 || !Array.isArray(snapshot.buses) || !Array.isArray(snapshot.fares)) return;
+    if (!state.apiOnline) {
+      updateNetworkStatus();
+      return;
+    }
+    snapshot.savedAt = new Date().toISOString();
+    await snapshotRequest('readwrite', store => store.put(snapshot, 'current'));
+    updateNetworkStatus();
+  } catch (error) {
+    state.apiOnline = false;
+    updateNetworkStatus();
+    console.info('Offline timetable snapshot is unchanged.', error);
+  }
+}
+
+async function readOfflineSnapshot() {
+  return snapshotRequest('readonly', store => store.get('current'));
+}
+
+function matchOfflineBuses(snapshot, filters) {
+  const query = (filters.search || '').trim().toLocaleLowerCase();
+  return snapshot.buses.filter(bus => {
+    if (filters.tab === 'booking' && !(bus.bookingPhone || bus.bookingLink)) return false;
+    if (filters.tab !== 'all' && filters.tab !== 'booking' && bus.category !== filters.tab) return false;
+    if (filters.direction !== 'all' && bus.direction !== filters.direction) return false;
+    if (filters.service !== 'all' && bus.serviceType !== filters.service) return false;
+    if (filters.operator !== 'all' && bus.operator !== filters.operator) return false;
+    return !query || [bus.time, bus.route, bus.routeName, bus.origin, bus.destination, bus.busName, bus.busNumber, bus.via, bus.notes].join(' ').toLocaleLowerCase().includes(query);
+  });
+}
+
+function makeOfflineBusPayload(snapshot, params) {
+  const matching = matchOfflineBuses(snapshot, Object.fromEntries(params));
+  const sort = params.get('sort');
+  matching.sort((a, b) => sort === 'destination' ? a.destination.localeCompare(b.destination) : sort === 'route' ? a.route.localeCompare(b.route) : a.time.localeCompare(b.time));
+  const pageData = (items, page, limit) => ({ items: items.slice((page - 1) * limit, page * limit), pagination: { page, limit, total: items.length, totalPages: Math.max(1, Math.ceil(items.length / limit)) } });
+  const direction = params.get('direction');
+  const mode = params.get('mode');
+  const sideBySide = mode === 'side-by-side' && direction === 'all';
+  const departures = matching.filter(bus => bus.direction === 'from_embilipitiya');
+  const arrivals = matching.filter(bus => bus.direction === 'to_embilipitiya');
+  const limit = Math.max(1, Number(params.get(sideBySide ? 'col_limit' : 'limit')) || 12);
+  const depPage = Number(params.get('dep_page')) || 1;
+  const arrPage = Number(params.get('arr_page')) || 1;
+  const items = direction === 'from_embilipitiya' ? departures : direction === 'to_embilipitiya' ? arrivals : matching;
+  const page = Number(params.get('page')) || 1;
+  const summary = buses => ({ total: buses.length, expressway: buses.filter(bus => bus.category === 'expressway').length, route03: buses.filter(bus => bus.category === 'route03').length, route122: buses.filter(bus => bus.category === 'route122').length });
+  const categories = ['all', 'route03', 'route122', 'expressway', 'route69', 'southern', 'uvawellassa', 'other'];
+  const tabCounts = Object.fromEntries(categories.map(category => [category, snapshot.buses.filter(bus => category === 'all' || bus.category === category).length]));
+  const nearest = buses => buses.filter(bus => bus.time >= new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'})).sort((a,b) => a.time.localeCompare(b.time))[0] || null;
+  const next = nearest(departures);
+  return {
+    success: true, mode: sideBySide ? mode : 'grid', stats: summary(snapshot.buses), tabCounts,
+    nextBus: next ? { bus: next, isTomorrow: false } : null,
+    upcomingByRoute: Object.fromEntries(['route03','route122','expressway','route69'].map(category => { const bus = nearest(snapshot.buses.filter(row => row.category === category && row.direction === 'from_embilipitiya')); return [category, bus ? {bus, isTomorrow:false} : null]; })),
+    totalMatched: matching.length,
+    ...(sideBySide ? {departures: pageData(departures, depPage, limit), arrivals: pageData(arrivals, arrPage, limit)} : {items:pageData(items,page,limit).items,pagination:pageData(items,page,limit).pagination})
+  };
+}
+
+async function restoreSnapshotStatus() {
+  try {
+    const snapshot = await readOfflineSnapshot();
+    const text = document.getElementById('networkStatusText');
+    if (text && (snapshot?.savedAt || snapshot?.updatedAt)) {
+      const timestamp = snapshot.savedAt || snapshot.updatedAt.replace(' ', 'T') + '+05:30';
+      const label = state.lang === 'en'
+        ? (state.apiOnline === false ? (navigator.onLine ? 'Server unavailable · Saved data' : 'Offline · Saved data') : (navigator.onLine ? 'Online · Data saved' : 'Offline · Data saved'))
+        : (state.apiOnline === false ? (navigator.onLine ? 'සේවාදායකය නොමැත · සුරැකි දත්ත' : 'මාර්ගයෙන් බැහැර · සුරැකි දත්ත') : (navigator.onLine ? 'මාර්ගගත · දත්ත සුරැකි' : 'මාර්ගයෙන් බැහැර · දත්ත සුරැකි'));
+      text.textContent = `${label} ${new Date(timestamp).toLocaleString()}`;
+    }
+  } catch {}
+}
+
+function syncPublicUrl() {
+  const url = new URL(location.href);
+  for (const [key, value, initial] of [
+    ['tab', state.activeTab, 'all'], ['q', state.searchQuery.trim(), ''],
+    ...publicFilters.map(([key, field]) => [key, state[field], key === 'sort' ? 'time' : 'all']),
+  ]) {
+    if (value === initial) url.searchParams.delete(key);
+    else url.searchParams.set(key, value);
+  }
+  if (url.href !== location.href) history.replaceState(history.state, '', url);
+}
+
 let busSearchTimer = null;
 let fareSearchTimer = null;
 
@@ -43,12 +160,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const urlParams = new URLSearchParams(window.location.search);
   const initialTab = urlParams.get('tab');
   if (initialTab) {
-    const validTab = document.querySelector(`.glass-tab-btn[data-tab="${initialTab}"], .sidebar-btn[data-sidebar-tab="${initialTab}"]`);
+    const validTab = [...document.querySelectorAll('[data-tab], [data-sidebar-tab]')]
+      .some(button => button.dataset.tab === initialTab || button.dataset.sidebarTab === initialTab);
     if (validTab) {
       state.activeTab = initialTab;
       syncTabButtonsActive();
     }
   }
+  syncTabButtonsActive();
 
   // Ensure Colombo comparison body starts collapsed cleanly
   const compBanner = document.getElementById('routeComparisonBanner');
@@ -64,12 +183,30 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   setLanguage(state.lang, false);
+  state.searchQuery = urlParams.get('q') || '';
+  document.getElementById('searchInput').value = state.searchQuery;
+  for (const [key, field, id] of publicFilters) {
+    const select = document.getElementById(id);
+    const value = urlParams.get(key);
+    if ([...select.options].some(option => option.value === value)) {
+      state[field] = value;
+      select.value = value;
+    }
+  }
   syncMobileNavActive();
   updateActiveFilterBadge();
   updateNetworkStatus();
-  window.addEventListener('online', updateNetworkStatus);
-  window.addEventListener('offline', updateNetworkStatus);
+  window.addEventListener('online', () => {
+    refreshOfflineSnapshot();
+    fetchBuses(false);
+  });
+  window.addEventListener('offline', () => {
+    state.apiOnline = false;
+    updateNetworkStatus();
+  });
   loadCalculatorFares();
+  if (navigator.onLine) refreshOfflineSnapshot();
+  restoreSnapshotStatus();
   fetchBuses();
   if (state.activeTab === 'fares') {
     fetchFares();
@@ -83,6 +220,38 @@ document.addEventListener('DOMContentLoaded', () => {
       fetchBuses(false);
     }
   }, 60000);
+});
+
+// Give expanded trip details a page-level stacking priority and let the card
+// surface open them as a touch-friendly shortcut without trapping other controls.
+document.addEventListener('toggle', event => {
+  const details = event.target;
+  if (!(details instanceof HTMLDetailsElement) || !details.matches('.bus-card-details')) return;
+  const card = details.closest('.bus-card');
+  if (details.open) {
+    document.querySelectorAll('.bus-card-details[open]').forEach(other => {
+      if (other !== details) other.open = false;
+    });
+  }
+  card?.classList.toggle('details-open', details.open);
+  document.querySelectorAll('.direction-column').forEach(column => {
+    column.classList.toggle('details-open', Boolean(column.querySelector('.bus-card-details[open]')));
+  });
+  details.classList.remove('opens-up');
+  if (details.open && window.innerWidth > 768) requestAnimationFrame(() => {
+    const panel = details.querySelector('.bus-details-panel');
+    if (!panel) return;
+    const bounds = panel.getBoundingClientRect();
+    details.classList.toggle('opens-up', bounds.bottom > window.innerHeight - 16 && bounds.top > 16);
+  });
+}, true);
+
+document.addEventListener('click', event => {
+  if (event.target.closest('a, button, summary, input, select, textarea, .bus-details-panel')) return;
+  const card = event.target.closest('.bus-card.bus-strip');
+  if (!card) return;
+  const details = card.querySelector('.bus-card-details');
+  if (details) details.open = !details.open;
 });
 
 // Digital Clock
@@ -103,6 +272,8 @@ function initClock() {
 
 // Fetch Buses & Summary from PHP/SQLite API
 async function fetchBuses(showLoader = true) {
+  syncPublicUrl();
+  document.body.classList.toggle('fares-mode', state.activeTab === 'fares');
   const container = document.getElementById('timetableContainer');
   const faresSection = document.getElementById('faresSection');
   const headerBar = document.getElementById('timetableHeaderBar');
@@ -142,6 +313,7 @@ async function fetchBuses(showLoader = true) {
 
   try {
     const res = await fetch(`api/buses.php?${params.toString()}`, { cache: 'no-store' });
+    state.apiOnline = res.headers.get('X-Offline-Cache') !== 'true';
     const data = await res.json();
     if (!data.success) {
       throw new Error(data.error || 'Failed to load bus schedules');
@@ -152,8 +324,24 @@ async function fetchBuses(showLoader = true) {
     renderTabCounts(data.tabCounts);
     renderNextBus(data.nextBus);
     renderBusContent(data);
+    updateNetworkStatus();
   } catch (err) {
+    state.apiOnline = false;
+    updateNetworkStatus();
     console.error(err);
+    try {
+      const snapshot = await readOfflineSnapshot();
+      if (snapshot) {
+        const offlineData = makeOfflineBusPayload(snapshot, params);
+        state.lastBusPayload = offlineData;
+        renderUpcomingRoutes(offlineData.upcomingByRoute);
+        renderTabCounts(offlineData.tabCounts);
+        renderNextBus(offlineData.nextBus);
+        renderBusContent(offlineData);
+        updateNetworkStatus();
+        return;
+      }
+    } catch (storageError) { console.warn('Offline snapshot unavailable.', storageError); }
     if (container) {
       container.innerHTML = `
         <div class="empty-state">
@@ -415,7 +603,7 @@ function renderBusCard(bus) {
   const notes = translateDynamicText(bus.notes, state.lang);
 
   return `
-    <div class="bus-card bus-strip" id="card-${bus.id}">
+    <article class="bus-card bus-strip" id="card-${bus.id}">
       <div class="strip-time-col">
         <span class="dep-time">${escapeHtml(bus.time)}</span>
         <span class="route-pill">${escapeHtml(bus.route || (isEn ? 'Route' : 'මාර්ගය'))}</span>
@@ -426,12 +614,7 @@ function renderBusCard(bus) {
           <span class="bus-destination">${escapeHtml(destination)}</span>
           <span class="strip-dir-tag">${directionIcon}</span>
         </div>
-        <div class="strip-meta-line">
-          <span class="strip-bus-name"><strong>${escapeHtml(busName)}</strong></span>
-          ${bus.busNumber && bus.busNumber !== '-' ? `<span class="bus-plate">${escapeHtml(bus.busNumber)}</span>` : ''}
-          ${via ? `<span class="strip-via"><i class="fas fa-route"></i> ${escapeHtml(via)}</span>` : ''}
-          ${notes ? `<span class="strip-note"><i class="fas fa-info-circle"></i> ${escapeHtml(notes)}</span>` : ''}
-        </div>
+        <div class="strip-meta-line"><span class="strip-bus-name"><strong>${escapeHtml(busName)}</strong></span></div>
       </div>
 
       <div class="strip-right-col">
@@ -439,9 +622,20 @@ function renderBusCard(bus) {
           ${operatorBadge}
           ${serviceBadge}
         </div>
-        ${bookingHtml ? `<div class="booking-actions">${bookingHtml}</div>` : ''}
+        <details class="bus-card-details">
+          <summary>${isEn ? 'Details' : 'විස්තර'}</summary>
+          <div class="bus-details-panel">
+            <div class="bus-details-grid">
+              ${bus.busNumber && bus.busNumber !== '-' ? `<span><strong>${isEn ? 'Bus' : 'බස් රථය'}</strong>${escapeHtml(bus.busNumber)}</span>` : ''}
+              <span><strong>${isEn ? 'Direction' : 'දිශාව'}</strong>${directionIcon}</span>
+              ${via ? `<span><strong>${isEn ? 'Via' : 'හරහා'}</strong>${escapeHtml(via)}</span>` : ''}
+              ${notes ? `<span class="bus-detail-note"><strong>${isEn ? 'Note' : 'සටහන'}</strong>${escapeHtml(notes)}</span>` : ''}
+            </div>
+            ${bookingHtml ? `<div class="bus-detail-actions">${bookingHtml}</div>` : ''}
+          </div>
+        </details>
       </div>
-    </div>
+    </article>
   `;
 }
 
@@ -540,16 +734,34 @@ async function fetchFares() {
 
   try {
     const res = await fetch(`api/fares.php?${params.toString()}`, { cache: 'no-store' });
+    state.apiOnline = res.headers.get('X-Offline-Cache') !== 'true';
     const data = await res.json();
     if (!data.success) throw new Error(data.error || 'Failed to load fares');
 
     state.lastFaresPayload = data;
     populateFaresRouteFilter(data.routes || []);
     renderFaresTable(data);
+    updateNetworkStatus();
   } catch (err) {
+    state.apiOnline = false;
+    updateNetworkStatus();
     console.error(err);
-    tableBody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:2rem; color:#f87171;">${escapeHtml(err.message)}</td></tr>`;
-    if (pagEl) pagEl.innerHTML = '';
+    try {
+      const snapshot = await readOfflineSnapshot();
+      if (!snapshot) throw err;
+      const rows = snapshot.fares.filter(fare => (state.faresRoute === 'all' || fare.route === state.faresRoute) && (!state.faresSearch.trim() || `${fare.route} ${fare.segment} ${fare.type}`.toLocaleLowerCase().includes(state.faresSearch.trim().toLocaleLowerCase())));
+      const page = Math.min(state.faresPage, Math.max(1, Math.ceil(rows.length / state.faresPerPage)));
+      const items = rows.slice((page - 1) * state.faresPerPage, page * state.faresPerPage);
+      state.lastFaresPayload = { items, pagination: { page, limit: state.faresPerPage, total: rows.length, totalPages: Math.max(1, Math.ceil(rows.length / state.faresPerPage)) } };
+      populateFaresRouteFilter([...new Set(snapshot.fares.map(fare => fare.route))]);
+      renderFaresTable(state.lastFaresPayload);
+      state.calculatorFares = snapshot.fares;
+      initFareCalculator();
+      restoreSnapshotStatus();
+    } catch (storageError) {
+      tableBody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:2rem; color:#f87171;">${escapeHtml(err.message)}</td></tr>`;
+      if (pagEl) pagEl.innerHTML = '';
+    }
   }
 }
 
@@ -614,12 +826,16 @@ function renderFaresTable(data) {
 async function loadCalculatorFares() {
   try {
     const res = await fetch('api/fares.php?action=calculator', { cache: 'no-store' });
+    state.apiOnline = res.headers.get('X-Offline-Cache') !== 'true';
     const data = await res.json();
     if (data.success && Array.isArray(data.items)) {
       state.calculatorFares = data.items;
       initFareCalculator();
     }
+    updateNetworkStatus();
   } catch (err) {
+    state.apiOnline = false;
+    updateNetworkStatus();
     console.warn('Could not load calculator fares:', err);
   }
 }
@@ -685,6 +901,10 @@ window.setLanguage = function(lang, showNotification = true) {
   const sbLabel = document.getElementById('sbLangLabel');
   if (sbCode) sbCode.textContent = lang === 'si' ? 'EN' : 'සිං';
   if (sbLabel) sbLabel.textContent = lang === 'si' ? 'English' : 'සිංහල';
+  const themeBtn = document.getElementById('themeToggleBtn');
+  themeBtn?.setAttribute('aria-label', lang === 'en'
+    ? `Switch to ${state.theme === 'light' ? 'dark' : 'light'} theme`
+    : `${state.theme === 'light' ? 'අඳුරු' : 'ආලෝක'} තේමාවට මාරු කරන්න`);
 
   applyLanguageUI();
 
@@ -893,6 +1113,9 @@ function applyTheme(theme) {
 
   const themeBtn = document.getElementById('themeToggleBtn');
   if (themeBtn) {
+    themeBtn.setAttribute('aria-label', state.lang === 'en'
+      ? `Switch to ${normalized === 'light' ? 'dark' : 'light'} theme`
+      : `${normalized === 'light' ? 'අඳුරු' : 'ආලෝක'} තේමාවට මාරු කරන්න`);
     const icon = themeBtn.querySelector('i');
     if (icon) {
       icon.className = normalized === 'light' ? 'fas fa-moon' : 'fas fa-sun';
@@ -975,6 +1198,10 @@ window.toggleSidebar = function(force) {
 // Filter Popup Modal Controls
 window.openFilterModal = function() {
   document.getElementById('filterModal')?.classList.add('active');
+  const initial = document.querySelector('#filterModal [data-dialog-initial-focus]');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (document.getElementById('filterModal')?.classList.contains('active')) initial?.focus({ preventScroll: true });
+  }));
 };
 
 window.closeFilterModal = function() {
@@ -982,6 +1209,8 @@ window.closeFilterModal = function() {
 };
 
 function updateActiveFilterBadge() {
+  const quickDirection = document.getElementById('quickDirection');
+  if (quickDirection) quickDirection.value = state.directionFilter;
   let count = 0;
   if (state.directionFilter !== 'all') count++;
   if (state.serviceFilter !== 'all') count++;
@@ -1024,7 +1253,9 @@ window.toggleComparisonBanner = function(event) {
 
 function syncTabButtonsActive() {
   document.querySelectorAll('.glass-tab-btn[data-tab]').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-tab') === state.activeTab);
+    const selected = btn.getAttribute('data-tab') === state.activeTab;
+    btn.classList.toggle('active', selected);
+    btn.setAttribute('aria-pressed', String(selected));
   });
   document.querySelectorAll('.sidebar-btn[data-sidebar-tab]').forEach(btn => {
     btn.classList.toggle('active', btn.getAttribute('data-sidebar-tab') === state.activeTab);
@@ -1118,9 +1349,10 @@ function updateNetworkStatus() {
   const pill = document.getElementById('networkStatusPill');
   const txt = document.getElementById('networkStatusText');
   if (!pill || !txt) return;
-  const online = navigator.onLine !== false;
+  const online = navigator.onLine !== false && state.apiOnline !== false;
   pill.classList.toggle('is-offline', !online);
-  txt.textContent = online ? 'Online' : 'Offline';
+  txt.textContent = online ? (state.lang === 'en' ? 'Online' : 'මාර්ගගත') : (navigator.onLine && state.lang === 'en' ? 'Using saved data' : navigator.onLine ? 'සුරැකි දත්ත භාවිතය' : state.lang === 'en' ? 'Offline' : 'මාර්ගයෙන් බැහැර');
+  restoreSnapshotStatus();
 }
 
 window.printTimetable = function() {
@@ -1285,7 +1517,28 @@ let deferredInstallPrompt = null;
 function initPWA() {
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch((err) => {
+      navigator.serviceWorker.register('./sw.js').then((registration) => {
+        const promptUpdate = () => {
+          const prompt = document.getElementById('appUpdatePrompt');
+          if (!prompt) return;
+          prompt.hidden = false;
+          prompt.querySelector('[data-update-apply]')?.addEventListener('click', () => registration.waiting?.postMessage({ type: 'SKIP_WAITING' }), { once: true });
+          prompt.querySelector('[data-update-dismiss]')?.addEventListener('click', () => { prompt.hidden = true; }, { once: true });
+        };
+        if (registration.waiting && navigator.serviceWorker.controller) promptUpdate();
+        registration.addEventListener('updatefound', () => {
+          const installing = registration.installing;
+          installing?.addEventListener('statechange', () => {
+            if (installing.state === 'installed' && navigator.serviceWorker.controller) promptUpdate();
+          });
+        });
+        let refreshing = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (refreshing) return;
+          refreshing = true;
+          window.location.reload();
+        });
+      }).catch((err) => {
         console.warn('[PWA] Service Worker registration failed:', err);
       });
     });

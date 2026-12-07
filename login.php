@@ -34,15 +34,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $csrfToken = getCsrfToken();
 ?>
 <!DOCTYPE html>
-<html lang="si" data-theme="dark" data-accent="purple">
+<html lang="si" data-theme="light" data-accent="purple">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
   <title>සේවක පිවිසුම | Staff Login - EMB BUSES</title>
-  <link rel="stylesheet" href="https://fonts.cdnfonts.com/css/sf-pro-display">
+  <script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}</script>
   <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=ui19">
   <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 </head>
 <body class="auth-body">
   <div class="ambient-glow ambient-1"></div>
@@ -89,15 +91,15 @@ $csrfToken = getCsrfToken();
 
         <div class="form-group">
           <label for="username" id="lblUsername"><i class="fas fa-user"></i> පරිශීලක නාමය (Username)</label>
-          <input type="text" id="username" name="username" value="<?php echo h($usernameValue); ?>" placeholder="employee / admin" required autofocus>
+          <input type="text" id="username" name="username" autocomplete="username" value="<?php echo h($usernameValue); ?>" placeholder="employee / admin" required autofocus>
         </div>
 
         <div class="form-group">
           <label for="password" id="lblPassword"><i class="fas fa-lock"></i> මුරපදය (Password)</label>
           <div class="password-input-wrap">
-            <input type="password" id="password" name="password" placeholder="••••••••" required>
-            <button type="button" class="pwd-eye-btn" onclick="togglePwdVisibility()" title="Show/Hide Password">
-              <i class="far fa-eye" id="pwdEyeIcon"></i>
+            <input type="password" id="password" name="password" autocomplete="current-password" placeholder="••••••••" required>
+            <button type="button" class="pwd-eye-btn" id="passwordToggle" onclick="togglePwdVisibility()" title="Show/Hide Password" aria-label="Show password" aria-pressed="false">
+              <i class="far fa-eye" id="pwdEyeIcon" aria-hidden="true"></i>
             </button>
           </div>
         </div>
@@ -117,7 +119,7 @@ $csrfToken = getCsrfToken();
 
   <script>
     (function() {
-      const theme = localStorage.getItem('theme') || 'dark';
+      const theme = localStorage.getItem('theme') || 'light';
       const lang = localStorage.getItem('embilipitiya_lang') || 'si';
       document.documentElement.setAttribute('data-theme', theme);
       document.documentElement.setAttribute('data-accent', 'purple');
@@ -146,6 +148,10 @@ $csrfToken = getCsrfToken();
       document.getElementById('authNote').innerHTML = isEn
         ? '<i class="fas fa-shield-alt"></i> <span>Passengers can view and search schedules freely without signing in.</span>'
         : '<i class="fas fa-shield-alt"></i> <span>මගීන්ට මෙම පද්ධතියේ දත්ත නැරඹීමට පිවිසීමක් අවශ්‍ය නොවේ.</span>';
+      const visible = document.getElementById('password').type === 'text';
+      document.getElementById('passwordToggle').setAttribute('aria-label', visible
+        ? (isEn ? 'Hide password' : 'මුරපදය සඟවන්න')
+        : (isEn ? 'Show password' : 'මුරපදය පෙන්වන්න'));
     }
 
     function togglePwdVisibility() {
@@ -158,7 +164,14 @@ $csrfToken = getCsrfToken();
         pwd.type = 'password';
         icon.className = 'far fa-eye';
       }
+      const visible = pwd.type === 'text';
+      const english = document.documentElement.lang === 'en';
+      document.getElementById('passwordToggle').setAttribute('aria-pressed', String(visible));
+      document.getElementById('passwordToggle').setAttribute('aria-label', visible
+        ? (english ? 'Hide password' : 'මුරපදය සඟවන්න')
+        : (english ? 'Show password' : 'මුරපදය පෙන්වන්න'));
     }
   </script>
+  <script src="interface.js?v=ui19"></script>
 </body>
 </html>

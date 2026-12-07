@@ -1,7 +1,7 @@
 {
   "id": "emb-buses-portal",
-  "name": "EMB BUSES | ඇඹිලිපිටිය බස් සේවා ද්වාරය",
-  "short_name": "EMB BUSES",
+  "name": "EMB Buses | ඇඹිලිපිටිය බස් සේවා ද්වාරය",
+  "short_name": "EMB Buses",
   "description": "ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ නිල බස් රථ කාලසටහන සහ ගාස්තු පද්ධතිය (Embilipitiya Bus Timetable & Fares)",
   "start_url": "./index.php",
   "scope": "./",
@@ -12,8 +12,8 @@
     "minimal-ui"
   ],
   "orientation": "any",
-  "background_color": "#0f0a1a",
-  "theme_color": "#7c3aed",
+  "background_color": "#f7f6fb",
+  "theme_color": "#6630bc",
   "lang": "si",
   "dir": "ltr",
   "categories": [
@@ -29,7 +29,7 @@
       "purpose": "any"
     },
     {
-      "src": "icons/icon-192.png",
+      "src": "icons/maskable-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
@@ -41,7 +41,7 @@
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png",
+      "src": "icons/maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -59,28 +59,48 @@
       "short_name": "03 Low-Level",
       "description": "මාර්ග අංක 03 පරණ පාර (Low-Level Road) බස් රථ කාලසටහන",
       "url": "./index.php?tab=route03",
-      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "122 අලුත් පාර (High-Level Road)",
       "short_name": "122 High-Level",
       "description": "මාර්ග අංක 122 අලුත් පාර (High-Level Road) බස් රථ කාලසටහන",
       "url": "./index.php?tab=route122",
-      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "දක්ෂිණ අධිවේගී (Expressway)",
       "short_name": "අධිවේගී",
       "description": "දක්ෂිණ අධිවේගී බස් රථ කාලසටහන (බරවකුඹුක)",
       "url": "./index.php?tab=expressway",
-      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "2026 බස් ගාස්තු (Fares)",
       "short_name": "බස් ගාස්තු",
       "description": "නිල 2026 බස් ගාස්තු සහ කැල්කියුලේටරය",
       "url": "./index.php?tab=fares",
-      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

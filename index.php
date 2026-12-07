@@ -3,33 +3,43 @@ require_once __DIR__ . '/includes/auth.php';
 $loggedUser = currentUser();
 ?>
 <!DOCTYPE html>
-<html lang="si" data-theme="dark" data-accent="purple">
+<html lang="si" data-theme="light" data-accent="purple">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Find scheduled departures, bus fares and booking options for Embilipitiya Central Bus Station in Sinhala and English.">
+  <meta property="og:title" content="EMB Buses — Embilipitiya timetable and fares">
+  <meta property="og:description" content="Search Embilipitiya bus departures, compare routes, check fares and find booking options in Sinhala and English.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="icons/icon-512.png">
+  <meta property="og:image:alt" content="EMB Buses app icon">
+  <meta name="twitter:card" content="summary">
   <title>EMB BUSES | ඇඹිලිපිටිය බස් සේවා ද්වාරය</title>
 
-  <!-- SF Pro Display Web Font (AFSandarenu Regular loaded locally for Sinhala) -->
-  <link rel="stylesheet" href="https://fonts.cdnfonts.com/css/sf-pro-display">
+  <!-- Local AFSandarenu Sinhala font paired with Noto Sans Latin -->
+  <script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}</script>
 
   <!-- Font Awesome 6 Icons (Local Bundle for Instant Offline/Online Rendering) -->
   <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
 
-  <!-- Singlish to Sinhala Toggle Styles (Desktop Search Embed) -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/singlish-to-sinhala/dist/sinhala-toggle.css">
+  <!-- Pinned locally so search remains available offline and on slow connections -->
+  <link rel="stylesheet" href="assets/vendor/singlish-to-sinhala-1.3.5/sinhala-toggle.css">
 
   <!-- Custom Solid Purple Light/Dark Styles -->
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=ui19">
 
   <!-- PWA & Mobile Web App Meta -->
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" id="themeColorMeta" content="#7c3aed">
+  <meta name="theme-color" id="themeColorMeta" content="#6630bc">
+  <script>document.getElementById('themeColorMeta')?.setAttribute('content', document.documentElement.dataset.theme === 'dark' ? '#4c1d95' : '#6630bc');</script>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="EMB BUSES">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
 <body class="passenger-portal">
@@ -81,6 +91,8 @@ $loggedUser = currentUser();
       <span class="sidebar-btn-label" id="sbDarkModeLabel">ආලෝක/අඳුරු</span>
     </button>
 
+    <button type="button" class="sidebar-btn" id="helpBtn"><i class="fas fa-circle-question" aria-hidden="true"></i><span class="sidebar-btn-label" id="helpLabel">Help</span></button>
+
     <!-- Print Button -->
     <button type="button" class="sidebar-btn" onclick="printTimetable()" title="කාලසටහන මුද්‍රණය කරන්න (Print)">
       <i class="fas fa-print"></i>
@@ -115,14 +127,6 @@ $loggedUser = currentUser();
 
   <!-- Page Shell with Reserved Left & Right Side Ad Rails -->
   <div class="page-ad-shell">
-    <aside class="ad-rail ad-rail-left" aria-label="Left Side Ad Space">
-      <div class="ad-slot-box">
-        <span class="ad-slot-badge">AD</span>
-        <i class="fas fa-bullhorn ad-slot-icon"></i>
-        <strong class="ad-slot-title" id="adLeftTitle">වෙළඳ දැන්වීම් සඳහා</strong>
-        <span class="ad-slot-sub" id="adLeftSub">Ad Space (160×600)</span>
-      </div>
-    </aside>
 
     <div class="app-container has-sidebar">
 
@@ -150,11 +154,31 @@ $loggedUser = currentUser();
           </div>
 
           <!-- Mobile Sidebar Trigger -->
-          <button type="button" class="glass-btn glass-btn-icon sidebar-mobile-trigger" id="sidebarToggleBtn" onclick="toggleSidebar()" title="මෙනුව සහ සැකසුම් / Menu & Settings" aria-label="Open Navigation & Settings Menu">
+          <button type="button" class="glass-btn glass-btn-icon sidebar-mobile-trigger" id="sidebarToggleBtn" aria-controls="appSidebar" aria-expanded="false" onclick="toggleSidebar()" title="මෙනුව සහ සැකසුම් / Menu & Settings" aria-label="Open Navigation & Settings Menu">
             <i class="fas fa-bars"></i>
           </button>
         </div>
       </header>
+
+    <section class="filter-search-panel filter-search-compact">
+      <div class="search-row">
+        <div class="search-input-wrapper" id="searchInputWrapper">
+          <i class="fas fa-search search-icon"></i>
+          <input type="text" id="searchInput" aria-label="Search timetable" class="glass-input" placeholder="වේලාව (06:45, 2 PM), ගමනාන්තය, මාර්ගය හෝ බස් අංකය සොයන්න...">
+          <div class="singlish-search-embed" id="singlishSearchEmbed" aria-label="Singlish to Sinhala Toggle"></div>
+        </div>
+        <button type="button" class="glass-btn glass-btn-primary" id="openFiltersBtn" aria-haspopup="dialog" aria-controls="filterModal" onclick="openFilterModal()">
+          <i class="fas fa-sliders-h"></i>
+          <span id="filtersBtnText">පෙරහන් (Filters)</span>
+          <span class="filter-count-badge" id="activeFilterCount" style="display: none;">0</span>
+        </button>
+        <button type="button" class="glass-btn glass-btn-icon" id="quickClearBtn" onclick="resetFilters()" style="display: none;" title="පෙරහන් ඉවත් කරන්න / Reset">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+    </section>
+
+      <aside class="help-invitation" id="helpInvitation" hidden><span id="helpInvitationText"></span><button type="button" class="glass-btn" id="startHelp"></button><button type="button" class="glass-btn" id="skipHelp"></button></aside>
 
       <!-- Next Bus Real-time Tracker Strip (Immediately visible on open) -->
       <div class="next-bus-widget next-bus-compact">
@@ -166,7 +190,7 @@ $loggedUser = currentUser();
           </div>
         </div>
         <div class="next-bus-right-meta">
-          <span class="offline-status-pill" id="networkStatusPill"><i class="fas fa-circle"></i> <span id="networkStatusText">Online</span></span>
+          <span class="offline-status-pill" id="networkStatusPill" role="status" aria-live="polite"><i class="fas fa-circle" aria-hidden="true"></i> <span id="networkStatusText">Online</span></span>
           <div class="next-bus-time-badge" id="nextBusTime">--:--</div>
         </div>
       </div>
@@ -320,7 +344,7 @@ $loggedUser = currentUser();
 
       <!-- Route Type Glass Tabs Navigation (All / Fares / Booking moved to Sidebar) -->
       <div class="glass-tabs-container">
-        <div class="glass-tabs" role="tablist">
+        <div class="glass-tabs" role="group" aria-label="Bus route filters / බස් මාර්ග පෙරහන්">
           <button class="glass-tab-btn" data-tab="route03">
             <i class="fas fa-route"></i> <span id="tabRoute03Text">03 පරණ පාර</span>
             <span class="tab-badge" data-tab-count="route03">0</span>
@@ -359,28 +383,17 @@ $loggedUser = currentUser();
       </div>
 
     <!-- Compact Single-Row Search Bar + Filter Popup Trigger -->
-    <section class="filter-search-panel filter-search-compact">
-      <div class="search-row">
-        <div class="search-input-wrapper" id="searchInputWrapper">
-          <i class="fas fa-search search-icon"></i>
-          <input type="text" id="searchInput" class="glass-input" placeholder="වේලාව (06:45, 2 PM), ගමනාන්තය, මාර්ගය හෝ බස් අංකය සොයන්න...">
-          <div class="singlish-search-embed" id="singlishSearchEmbed" aria-label="Singlish to Sinhala Toggle"></div>
-        </div>
-        <button type="button" class="glass-btn glass-btn-primary" id="openFiltersBtn" onclick="openFilterModal()">
-          <i class="fas fa-sliders-h"></i>
-          <span id="filtersBtnText">පෙරහන් (Filters)</span>
-          <span class="filter-count-badge" id="activeFilterCount" style="display: none;">0</span>
-        </button>
-        <button type="button" class="glass-btn glass-btn-icon" id="quickClearBtn" onclick="resetFilters()" style="display: none;" title="පෙරහන් ඉවත් කරන්න / Reset">
-          <i class="fas fa-times"></i>
-        </button>
-      </div>
-    </section>
+
+
+    <div class="direction-shortcut" id="directionShortcut">
+      <label for="quickDirection" id="quickDirectionLabel"></label>
+      <select id="quickDirection" class="glass-select"></select>
+    </div>
 
     <!-- Results Header with View Mode Switcher & Per-Page Selector -->
     <div class="results-header-bar" id="timetableHeaderBar">
       <div class="results-left-group">
-        <div class="results-count" id="resultsCount">ප්‍රතිඵල ගණනය කරමින්...</div>
+        <div class="results-count" id="resultsCount" role="status">ප්‍රතිඵල ගණනය කරමින්...</div>
         <span class="read-only-pill" id="passengerViewBadge">
           <i class="fas fa-eye"></i> <span id="passengerViewBadgeText">මගී දර්ශනය • බැලීමට සහ සෙවීමට පමණි</span>
         </span>
@@ -499,14 +512,6 @@ $loggedUser = currentUser();
 
     </div><!-- /.app-container -->
 
-    <aside class="ad-rail ad-rail-right" aria-label="Right Side Ad Space">
-      <div class="ad-slot-box">
-        <span class="ad-slot-badge">AD</span>
-        <i class="fas fa-ad ad-slot-icon"></i>
-        <strong class="ad-slot-title" id="adRightTitle">වෙළඳ දැන්වීම් සඳහා</strong>
-        <span class="ad-slot-sub" id="adRightSub">Ad Space (160×600)</span>
-      </div>
-    </aside>
   </div><!-- /.page-ad-shell -->
 
   <!-- Search Filters Popup Modal -->
@@ -516,7 +521,7 @@ $loggedUser = currentUser();
         <h3 class="modal-title" id="filterModalTitle">
           <i class="fas fa-sliders-h"></i> සෙවුම් පෙරහන් (Search Filters)
         </h3>
-        <button type="button" class="modal-close-btn" onclick="closeFilterModal()" title="Close">
+        <button type="button" class="modal-close-btn" onclick="closeFilterModal()" title="Close" aria-label="Close search filters">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -536,7 +541,7 @@ $loggedUser = currentUser();
         <div class="form-grid-2">
           <div class="form-group">
             <label for="directionFilterSelect" id="filterDirectionLabel"><i class="fas fa-arrows-split-up-and-left"></i> දිශාව:</label>
-            <select id="directionFilterSelect" class="glass-select">
+            <select id="directionFilterSelect" class="glass-select" data-dialog-initial-focus>
               <option value="all">සියලුම දිශාවන් (All Directions)</option>
               <option value="from_embilipitiya">ඇඹිලිපිටියෙන් පිටත්වීම් (From Embilipitiya)</option>
               <option value="to_embilipitiya">ඇඹිලිපිටිය දෙසට / පැමිණීම් (To Embilipitiya)</option>
@@ -593,35 +598,32 @@ $loggedUser = currentUser();
       <i class="fas fa-layer-group"></i>
       <span id="mobAllText">සියල්ල</span>
     </button>
-    <button type="button" class="mob-nav-btn" data-mob-tab="route03" onclick="mobileNavSelect('route03')">
-      <i class="fas fa-route"></i>
-      <span id="mob03Text">03 පරණ</span>
-    </button>
-    <button type="button" class="mob-nav-btn" data-mob-tab="route122" onclick="mobileNavSelect('route122')">
-      <i class="fas fa-road"></i>
-      <span id="mob122Text">122 අලුත්</span>
-    </button>
-    <button type="button" class="mob-nav-btn" data-mob-tab="expressway" onclick="mobileNavSelect('expressway')">
-      <i class="fas fa-bolt"></i>
-      <span id="mobExText">අධිවේගී</span>
-    </button>
     <button type="button" class="mob-nav-btn" data-mob-tab="fares" onclick="mobileNavSelect('fares')">
       <i class="fas fa-coins"></i>
       <span id="mobFaresText">ගාස්තු</span>
     </button>
-    <button type="button" class="mob-nav-btn" onclick="focusMobileSearch()">
-      <i class="fas fa-search"></i>
-      <span id="mobSearchText">සොයන්න</span>
-    </button>
+    <button type="button" class="mob-nav-btn" data-mob-tab="booking" onclick="mobileNavSelect('booking')"><i class="fas fa-ticket" aria-hidden="true"></i><span id="mobileBooking"></span></button>
+    <button type="button" class="mob-nav-btn" onclick="toggleSidebar()" aria-controls="appSidebar" aria-expanded="false"><i class="fas fa-bars" aria-hidden="true"></i><span id="mobileMore"></span></button>
   </nav>
 
+  <dialog class="help-dialog" id="passengerHelp" aria-labelledby="helpTitle">
+    <h2 id="helpTitle"></h2>
+    <ol id="helpSteps"></ol>
+    <form method="dialog"><button class="glass-btn glass-btn-primary" id="helpDone" autofocus></button></form>
+  </dialog>
+  <aside class="app-update-prompt" id="appUpdatePrompt" role="status" hidden>
+    <span id="appUpdateText">A new version is ready.</span>
+    <button class="glass-btn glass-btn-primary" type="button" data-update-apply>Update now</button>
+    <button class="glass-btn" type="button" data-update-dismiss aria-label="Dismiss app update">×</button>
+  </aside>
   <!-- Toast Notification Container -->
-  <div class="toast-container" id="toastContainer"></div>
+  <div class="toast-container" id="toastContainer" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Scripts -->
   <script>window.SINGLISH_NO_AUTO_INIT = true;</script>
-  <script src="https://cdn.jsdelivr.net/npm/singlish-to-sinhala/dist/singlish-to-sinhala.min.js"></script>
-  <script src="translations.js"></script>
-  <script src="app.js"></script>
+  <script src="assets/vendor/singlish-to-sinhala-1.3.5/singlish-to-sinhala.min.js"></script>
+  <script src="translations.js?v=ui19"></script>
+  <script src="app.js?v=ui19"></script>
+  <script src="interface.js?v=ui19"></script>
 </body>
 </html>

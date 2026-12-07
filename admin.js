@@ -2,7 +2,7 @@
 
 const admState = {
   lang: localStorage.getItem('embilipitiya_lang') || 'si',
-  theme: localStorage.getItem('theme') === 'light' ? 'light' : 'dark',
+  theme: localStorage.getItem('theme') === 'dark' ? 'dark' : 'light',
   accent: 'purple',
   activeTab: 'buses',
 
@@ -28,6 +28,13 @@ const admState = {
 
 let admBusSearchTimer = null;
 let admFareSearchTimer = null;
+
+function focusAfterDialogOpens(controlId) {
+  const control = document.getElementById(controlId);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (control?.closest('.modal-overlay.active')) control.focus({ preventScroll: true });
+  }));
+}
 
 document.addEventListener('DOMContentLoaded', () => {
   applyTheme(admState.theme);
@@ -79,13 +86,73 @@ function showToast(message, type = 'info') {
   }, 3500);
 }
 
+function requestAdminConfirmation({ title, description, confirmLabel, destructive = true }) {
+  const dialog = document.getElementById('adminConfirmDialog');
+  if (!dialog) return Promise.resolve(window.confirm(`${title}\n\n${description}`));
+  document.getElementById('adminConfirmTitle').textContent = title;
+  document.getElementById('adminConfirmDescription').textContent = description;
+  document.getElementById('adminConfirmCancel').textContent = admState.lang === 'en' ? 'Cancel' : 'අවලංගු කරන්න';
+  document.getElementById('adminConfirmAccept').textContent = confirmLabel;
+  document.getElementById('adminConfirmAccept').classList.toggle('glass-btn-danger', destructive);
+  document.getElementById('adminConfirmAccept').classList.toggle('glass-btn-primary', !destructive);
+  return new Promise(resolve => {
+    const finish = () => {
+      dialog.removeEventListener('close', onClose);
+      resolve(dialog.returnValue === 'confirm');
+    };
+    const onClose = () => finish();
+    dialog.addEventListener('close', onClose, { once: true });
+    dialog.showModal();
+  });
+}
+
+function requestAdminPassword(username) {
+  const dialog = document.getElementById('adminPasswordDialog');
+  const input = document.getElementById('adminPasswordInput');
+  const isEn = admState.lang === 'en';
+  document.getElementById('adminPasswordTitle').textContent = isEn ? `Reset password for ${username}` : `${username} සඳහා මුරපදය යළි සකසන්න`;
+  document.getElementById('adminPasswordDescription').textContent = isEn ? 'Choose a temporary password with at least 6 characters.' : 'අවම වශයෙන් අක්ෂර 6ක් ඇති තාවකාලික මුරපදයක් තෝරන්න.';
+  document.getElementById('adminPasswordLabel').textContent = isEn ? 'New temporary password' : 'නව තාවකාලික මුරපදය';
+  document.getElementById('adminPasswordCancel').textContent = isEn ? 'Cancel' : 'අවලංගු කරන්න';
+  document.getElementById('adminPasswordAccept').textContent = isEn ? 'Save password' : 'මුරපදය සුරකින්න';
+  input.value = '';
+  return new Promise(resolve => {
+    const form = document.getElementById('adminPasswordForm');
+    const submit = event => { event.preventDefault(); dialog.close(input.value); };
+    const close = () => {
+      form.removeEventListener('submit', submit);
+      dialog.removeEventListener('close', onClose);
+      resolve(dialog.returnValue || null);
+    };
+    const onClose = () => close();
+    form.addEventListener('submit', submit);
+    dialog.addEventListener('close', onClose, { once: true });
+    document.getElementById('adminPasswordCancel').onclick = () => dialog.close('');
+    dialog.showModal();
+    input.focus();
+  });
+}
+
 // Theme & Language
 function applyTheme(theme) {
   admState.theme = theme;
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('theme', theme);
   const btn = document.getElementById('themeToggleBtn');
-  if (btn) btn.innerHTML = theme === 'light' ? '<i class="fas fa-moon"></i>' : '<i class="fas fa-sun"></i>';
+  if (btn) {
+    const isDark = theme === 'dark';
+    btn.setAttribute('aria-checked', String(isDark));
+    btn.setAttribute('aria-label', admState.lang === 'en'
+      ? `${isDark ? 'Dark' : 'Light'} theme. Switch to ${isDark ? 'light' : 'dark'}.`
+      : `${isDark ? 'අඳුරු' : 'ආලෝක'} තේමාව. ${isDark ? 'ආලෝක' : 'අඳුරු'} තේමාවට මාරු කරන්න.`);
+    const label = document.getElementById('adminThemeLabel');
+    if (label) label.textContent = admState.lang === 'en'
+      ? (isDark ? 'Dark' : 'Light')
+      : (isDark ? 'අඳුරු' : 'ආලෝක');
+    btn.querySelector('.admin-theme-thumb')?.replaceChildren(Object.assign(document.createElement('i'), {
+      className: `fas ${isDark ? 'fa-moon' : 'fa-sun'}`, ariaHidden: 'true'
+    }));
+  }
 }
 
 window.toggleTheme = function() {
@@ -146,6 +213,19 @@ window.setAdminLanguage = function(lang, notify = true) {
     const el = document.getElementById(id);
     if (el) el.textContent = text;
   }
+  const ariaMap = isEn ? {
+    admBusCategory: 'Filter bus schedules by route', admBusDirection: 'Filter bus schedules by direction',
+    admBusService: 'Filter bus schedules by service type', admBusSort: 'Sort bus schedules',
+    admBusPerPage: 'Bus schedules per page', admFareRouteFilter: 'Filter fares by route',
+    admFarePerPage: 'Fare records per page', admFareSearch: 'Search fares', admBusSearch: 'Search bus schedules'
+  } : {
+    admBusCategory: 'මාර්ගය අනුව බස් කාලසටහන් පෙරහන් කරන්න', admBusDirection: 'දිශාව අනුව බස් කාලසටහන් පෙරහන් කරන්න',
+    admBusService: 'සේවා වර්ගය අනුව බස් කාලසටහන් පෙරහන් කරන්න', admBusSort: 'බස් කාලසටහන් අනුපිළිවෙල',
+    admBusPerPage: 'පිටුවකට බස් කාලසටහන් ගණන', admFareRouteFilter: 'මාර්ගය අනුව ගාස්තු පෙරහන් කරන්න',
+    admFarePerPage: 'පිටුවකට ගාස්තු ගණන', admFareSearch: 'ගාස්තු සොයන්න', admBusSearch: 'බස් කාලසටහන් සොයන්න'
+  };
+  for (const [id, label] of Object.entries(ariaMap)) document.getElementById(id)?.setAttribute('aria-label', label);
+  applyTheme(admState.theme);
 
   renderAdminBusTable();
   renderAdminFareTable();
@@ -157,12 +237,27 @@ window.setAdminLanguage = function(lang, notify = true) {
 window.switchAdminTab = function(tab) {
   admState.activeTab = tab;
   document.querySelectorAll('[data-admin-tab]').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-admin-tab') === tab);
+    const selected = btn.getAttribute('data-admin-tab') === tab;
+    btn.classList.toggle('active', selected);
+    btn.setAttribute('aria-selected', String(selected));
+    btn.tabIndex = selected ? 0 : -1;
   });
   document.querySelectorAll('.admin-panel-section').forEach(sec => {
     sec.style.display = sec.id === `panel-${tab}` ? 'block' : 'none';
   });
 };
+
+const adminTabs = [...document.querySelectorAll('[data-admin-tab]')];
+adminTabs.forEach((tab, index) => {
+  tab.addEventListener('keydown', event => {
+    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? adminTabs[0] : event.key === 'End' ? adminTabs[adminTabs.length - 1]
+      : adminTabs[(index + (event.key === 'ArrowRight' ? 1 : adminTabs.length - 1)) % adminTabs.length];
+    next.focus();
+    next.click();
+  });
+});
 
 // ==========================================================================
 // BUS SCHEDULES CRUD + PAGINATION
@@ -240,13 +335,13 @@ function renderAdminBusTable(pagination) {
           <div>${escapeHtml(b.updatedBy || 'system')}</div>
         </td>
         <td style="text-align:right; white-space:nowrap;">
-          <button class="glass-btn glass-btn-sm fb-row-btn" onclick="openFbCaptionModal('single', ${b.id})" title="FB Post Caption Summary">
+          <button type="button" class="glass-btn glass-btn-sm fb-row-btn" onclick="openFbCaptionModal('single', ${b.id})" title="FB Post Caption Summary" aria-label="${admState.lang === 'en' ? 'Create Facebook caption' : 'Facebook සටහන සකස් කරන්න'}">
             <i class="fab fa-facebook-f"></i>
           </button>
-          <button class="glass-btn glass-btn-sm" onclick="openBusModal(${b.id})" title="Edit">
+          <button type="button" class="glass-btn glass-btn-sm" onclick="openBusModal(${b.id})" title="Edit" aria-label="${admState.lang === 'en' ? 'Edit bus schedule' : 'බස් කාලසටහන සංස්කරණය කරන්න'}">
             <i class="fas fa-pen"></i>
           </button>
-          <button class="glass-btn glass-btn-danger glass-btn-sm" onclick="deleteBusRecord(${b.id})" title="Delete">
+          <button type="button" class="glass-btn glass-btn-danger glass-btn-sm" onclick="deleteBusRecord(${b.id})" title="Delete" aria-label="${admState.lang === 'en' ? 'Delete bus schedule' : 'බස් කාලසටහන මකන්න'}">
             <i class="fas fa-trash-alt"></i>
           </button>
         </td>
@@ -293,6 +388,7 @@ window.openBusModal = function(id = null) {
     document.getElementById('busModalTitle').innerHTML = `<i class="fas fa-plus-circle"></i> Add New Bus Schedule`;
   }
   document.getElementById('busModal').classList.add('active');
+  focusAfterDialogOpens('formTime');
 };
 
 window.closeBusModal = function() {
@@ -347,7 +443,12 @@ async function handleBusSubmit(e) {
 window.deleteBusRecord = async function(id) {
   const bus = admState.busItems.find(b => b.id === id);
   const label = bus ? `${bus.time} - ${bus.destination}` : `#${id}`;
-  if (!confirm(`Delete bus schedule (${label})?`)) return;
+  const isEn = admState.lang === 'en';
+  if (!await requestAdminConfirmation({
+    title: isEn ? 'Delete this bus schedule?' : 'මෙම බස් කාලසටහන මකන්නද?',
+    description: isEn ? `${label} will be removed from the timetable.` : `${label} කාලසටහනෙන් ඉවත් කරනු ඇත.`,
+    confirmLabel: isEn ? 'Delete schedule' : 'කාලසටහන මකන්න'
+  })) return;
 
   try {
     const res = await fetch(`api/buses.php?id=${id}`, {
@@ -418,10 +519,10 @@ function renderAdminFareTable(pagination) {
         <td class="fare-amount">Rs. ${Number(f.fare).toFixed(2)}</td>
         <td style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(f.updatedBy || 'system')}</td>
         <td style="text-align:right; white-space:nowrap;">
-          <button class="glass-btn glass-btn-sm" onclick="openFareModal(${f.id})" title="Edit">
+          <button type="button" class="glass-btn glass-btn-sm" onclick="openFareModal(${f.id})" title="Edit" aria-label="${admState.lang === 'en' ? 'Edit fare record' : 'ගාස්තු සටහන සංස්කරණය කරන්න'}">
             <i class="fas fa-edit"></i>
           </button>
-          <button class="glass-btn glass-btn-danger glass-btn-sm" onclick="deleteFareRecord(${f.id})" title="Delete">
+          <button type="button" class="glass-btn glass-btn-danger glass-btn-sm" onclick="deleteFareRecord(${f.id})" title="Delete" aria-label="${admState.lang === 'en' ? 'Delete fare record' : 'ගාස්තු සටහන මකන්න'}">
             <i class="fas fa-trash-alt"></i>
           </button>
         </td>
@@ -457,6 +558,7 @@ window.openFareModal = function(id = null) {
     document.getElementById('fareModalTitle').innerHTML = `<i class="fas fa-plus-circle"></i> Add New Fare Stage`;
   }
   document.getElementById('fareModal').classList.add('active');
+  focusAfterDialogOpens('formFareRoute');
 };
 
 window.closeFareModal = function() {
@@ -492,7 +594,12 @@ async function handleFareSubmit(e) {
 }
 
 window.deleteFareRecord = async function(id) {
-  if (!confirm('Delete this fare record?')) return;
+  const isEn = admState.lang === 'en';
+  if (!await requestAdminConfirmation({
+    title: isEn ? 'Delete this fare record?' : 'මෙම ගාස්තු සටහන මකන්නද?',
+    description: isEn ? 'This fare will no longer appear in fare search or the fare calculator.' : 'මෙම ගාස්තුව සෙවුමේ හෝ ගාස්තු ගණකයේ තවදුරටත් නොපෙන්වයි.',
+    confirmLabel: isEn ? 'Delete fare' : 'ගාස්තුව මකන්න'
+  })) return;
   try {
     const res = await fetch(`api/fares.php?id=${id}`, {
       method: 'DELETE',
@@ -512,7 +619,12 @@ window.deleteFareRecord = async function(id) {
 // DATA BACKUP / IMPORT / RESET
 // ==========================================================================
 window.resetFactoryDatabase = async function() {
-  if (!confirm('Restore factory default timetables and fares? Current SQLite data will be replaced.')) return;
+  const isEn = admState.lang === 'en';
+  if (!await requestAdminConfirmation({
+    title: isEn ? 'Restore factory data?' : 'මුල් නිල දත්ත යළි පිහිටුවන්නද?',
+    description: isEn ? 'All current bus schedules and fare edits will be replaced by factory data. Export a backup first if you may need those changes.' : 'දැනට ඇති බස් කාලසටහන් සහ ගාස්තු වෙනස්කම් සියල්ල මුල් දත්ත වලින් ප්‍රතිස්ථාපනය වේ. වෙනස්කම් අවශ්‍ය විය හැකි නම් පළමුව Backup එකක් ගන්න.',
+    confirmLabel: isEn ? 'Restore factory data' : 'මුල් දත්ත යළි පිහිටුවන්න'
+  })) return;
   try {
     const res = await fetch('api/admin_tools.php', {
       method: 'POST',
@@ -538,6 +650,12 @@ function handleAdminImport(e) {
   reader.onload = async (ev) => {
     try {
       const parsed = JSON.parse(ev.target.result);
+      const isEn = admState.lang === 'en';
+      if (!await requestAdminConfirmation({
+        title: isEn ? 'Replace schedules and fares from this backup?' : 'මෙම Backup එකෙන් කාලසටහන් සහ ගාස්තු ප්‍රතිස්ථාපනය කරන්නද?',
+        description: isEn ? 'Import replaces the current bus schedules and fares. Export a backup first if you may need the existing data.' : 'Import කිරීමෙන් දැනට ඇති බස් කාලසටහන් සහ ගාස්තු ප්‍රතිස්ථාපනය වේ. දැනට ඇති දත්ත අවශ්‍ය නම් පළමුව Backup එකක් ගන්න.',
+        confirmLabel: isEn ? 'Replace with backup' : 'Backup දත්ත ප්‍රතිස්ථාපනය කරන්න'
+      })) return;
       const res = await fetch('api/admin_tools.php', {
         method: 'POST',
         headers: csrfHeaders(),
@@ -642,17 +760,17 @@ async function loadAdminUsers() {
           <td><span class="badge ${u.isActive ? 'badge-expressway' : 'badge-sltb'}">${u.isActive ? 'Active' : 'Disabled'}</span></td>
           <td style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(u.lastLogin)}</td>
           <td style="text-align:right; white-space:nowrap;">
-            <button class="glass-btn glass-btn-sm" onclick="openEditUserModal(${u.id}, '${escapeHtml(u.username)}', '${escapeHtml(u.fullName)}')" title="Change Username / Name">
+            <button type="button" class="glass-btn glass-btn-sm" onclick="openEditUserModal(${u.id}, '${escapeHtml(u.username)}', '${escapeHtml(u.fullName)}')" title="Change Username / Name" aria-label="${admState.lang === 'en' ? `Edit ${escapeHtml(u.username)} account` : `${escapeHtml(u.username)} ගිණුම සංස්කරණය කරන්න`}">
               <i class="fas fa-user-edit"></i>
             </button>
-            <button class="glass-btn glass-btn-sm" onclick="resetStaffPassword(${u.id}, '${escapeHtml(u.username)}')" title="Reset Password">
+            <button type="button" class="glass-btn glass-btn-sm" onclick="resetStaffPassword(${u.id}, '${escapeHtml(u.username)}')" title="Reset Password" aria-label="${admState.lang === 'en' ? `Reset ${escapeHtml(u.username)} password` : `${escapeHtml(u.username)} මුරපදය යළි පිහිටුවන්න`}">
               <i class="fas fa-key"></i>
             </button>
             ${!isSelf ? `
-              <button class="glass-btn glass-btn-sm" onclick="toggleStaffActive(${u.id})" title="Enable/Disable">
+              <button type="button" class="glass-btn glass-btn-sm" onclick="toggleStaffActive(${u.id})" title="Enable/Disable" aria-label="${admState.lang === 'en' ? `Toggle ${escapeHtml(u.username)} account status` : `${escapeHtml(u.username)} ගිණුම් තත්ත්වය වෙනස් කරන්න`}">
                 <i class="fas fa-power-off"></i>
               </button>
-              <button class="glass-btn glass-btn-danger glass-btn-sm" onclick="deleteStaffUser(${u.id}, '${escapeHtml(u.username)}')" title="Delete">
+              <button type="button" class="glass-btn glass-btn-danger glass-btn-sm" onclick="deleteStaffUser(${u.id}, '${escapeHtml(u.username)}')" title="Delete" aria-label="${admState.lang === 'en' ? `Delete ${escapeHtml(u.username)} account` : `${escapeHtml(u.username)} ගිණුම මකන්න`}">
                 <i class="fas fa-trash-alt"></i>
               </button>
             ` : ''}
@@ -668,6 +786,7 @@ async function loadAdminUsers() {
 window.openUserModal = function() {
   document.getElementById('userForm')?.reset();
   document.getElementById('userModal')?.classList.add('active');
+  focusAfterDialogOpens('uUsername');
 };
 
 window.closeUserModal = function() {
@@ -679,6 +798,7 @@ window.openEditUserModal = function(id, username, fullName) {
   document.getElementById('editUUsername').value = username;
   document.getElementById('editUFullName').value = fullName;
   document.getElementById('editUserModal')?.classList.add('active');
+  focusAfterDialogOpens('editUUsername');
 };
 
 window.closeEditUserModal = function() {
@@ -766,7 +886,7 @@ window.toggleStaffActive = async function(id) {
 };
 
 window.resetStaffPassword = async function(id, username) {
-  const newPassword = prompt(`Enter new password (min 6 chars) for "${username}":`);
+  const newPassword = await requestAdminPassword(username);
   if (!newPassword) return;
   try {
     const res = await fetch('api/users.php', {
@@ -783,7 +903,12 @@ window.resetStaffPassword = async function(id, username) {
 };
 
 window.deleteStaffUser = async function(id, username) {
-  if (!confirm(`Delete account "${username}"?`)) return;
+  const isEn = admState.lang === 'en';
+  if (!await requestAdminConfirmation({
+    title: isEn ? `Delete the ${username} account?` : `${username} ගිණුම මකන්නද?`,
+    description: isEn ? 'That user will lose access immediately. This action cannot be undone.' : 'එම පරිශීලකයාගේ ප්‍රවේශය වහාම අහිමි වේ. මෙම ක්‍රියාව ආපසු හැරවිය නොහැක.',
+    confirmLabel: isEn ? 'Delete account' : 'ගිණුම මකන්න'
+  })) return;
   try {
     const res = await fetch('api/users.php', {
       method: 'POST',
@@ -1041,6 +1166,7 @@ window.openFbCaptionModal = function(mode = 'auto', busId = null) {
 
   updateSessionChangeBadge();
   modal.classList.add('active');
+  focusAfterDialogOpens('fbSourceSelect');
   loadAndBuildFbCaption();
 };
 
@@ -1323,10 +1449,15 @@ function initDesktopSinglishKeyboard() {
   let resizeTimer = null;
 
   function syncAdminSinglish() {
+    const searchInput = document.getElementById('admBusSearch');
+    const searchWrapper = searchInput?.closest('.search-input-wrapper');
     if (!isDesktop()) {
+      searchWrapper?.classList.remove('has-singlish-toggle');
       if (window.singlishToSinhala && typeof window.singlishToSinhala.disable === 'function' && window.singlishToSinhala.isEnabled()) {
         window.singlishToSinhala.disable();
       }
+      const helper = document.getElementById('sinhala-toggle-container');
+      if (helper) helper.hidden = true;
       return;
     }
 
@@ -1338,14 +1469,30 @@ function initDesktopSinglishKeyboard() {
       });
     }
 
-    bindAdmSinglishInputSync(document.getElementById('admBusSearch'));
+    bindAdmSinglishInputSync(searchInput);
     bindAdmSinglishInputSync(document.getElementById('admFareSearch'));
     bindAdmSinglishInputSync(document.getElementById('fbCustomNote'));
   }
 
+  function placeAdminTypingHelper() {
+    if (!isDesktop()) return;
+    const toggleEl = document.getElementById('sinhala-toggle-container');
+    if (!toggleEl) return;
+    const activeModal = document.querySelector('.modal-overlay.active');
+    const destination = activeModal || document.body;
+    if (toggleEl.parentElement !== destination) destination.appendChild(toggleEl);
+    toggleEl.classList.toggle('admin-modal-typing-helper', Boolean(activeModal));
+    toggleEl.hidden = !activeModal;
+  }
+
   syncAdminSinglish();
+  const modalObserver = new MutationObserver(placeAdminTypingHelper);
+  document.querySelectorAll('.modal-overlay').forEach(modal => modalObserver.observe(modal, { attributes: true, attributeFilter: ['class'] }));
+  const helperObserver = new MutationObserver(placeAdminTypingHelper);
+  helperObserver.observe(document.body, { childList: true });
+  placeAdminTypingHelper();
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(syncAdminSinglish, 150);
+    resizeTimer = setTimeout(() => { syncAdminSinglish(); placeAdminTypingHelper(); }, 150);
   });
 }

@@ -1,10 +1,14 @@
 // EMB BUSES - Mobile PWA Service Worker (v2.6)
-const CACHE_NAME = 'emb-buses-php-v2.6';
+const CACHE_NAME = 'emb-buses-php-ui19';
 
 const STATIC_ASSETS = [
-  './styles.css',
-  './translations.js',
-  './app.js',
+  './styles.css?v=ui19',
+  './interface.js?v=ui19',
+  './fonts/noto-sans-latin.woff2',
+  './assets/vendor/singlish-to-sinhala-1.3.5/sinhala-toggle.css',
+  './assets/vendor/singlish-to-sinhala-1.3.5/singlish-to-sinhala.min.js',
+  './translations.js?v=ui19',
+  './app.js?v=ui19',
   './manifest.json',
   './fonts/AFSandarenu-Regular.ttf',
   './assets/fontawesome/css/all.min.css',
@@ -14,8 +18,14 @@ const STATIC_ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon.svg',
-  './icons/logo.svg'
+  './icons/logo.svg',
+  './icons/favicon-16.png',
+  './icons/favicon-32.png'
 ];
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+});
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -26,7 +36,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => Promise.all(
-      cacheNames.map((cache) => (cache !== CACHE_NAME ? caches.delete(cache) : null))
+      cacheNames.map((cache) => (cache.startsWith('emb-buses-php-') && cache !== CACHE_NAME ? caches.delete(cache) : null))
     )).then(() => self.clients.claim())
   );
 });
@@ -53,6 +63,7 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.includes('/api/buses.php') ||
     url.pathname.includes('/api/fares.php') ||
+    url.pathname.endsWith('/api/buses.php') && url.searchParams.get('snapshot') === '1' ||
     url.pathname.endsWith('index.php') ||
     url.pathname.endsWith('/') ||
     url.pathname.endsWith('.css') ||
@@ -65,7 +76,17 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
         return networkResponse;
-      }).catch(() => caches.match(event.request))
+      }).catch(async (networkError) => {
+        const cached = await caches.match(event.request);
+        if (!cached) throw networkError;
+        const headers = new Headers(cached.headers);
+        headers.set('X-Offline-Cache', 'true');
+        return new Response(cached.body, {
+          status: cached.status,
+          statusText: cached.statusText,
+          headers
+        });
+      })
     );
     return;
   }

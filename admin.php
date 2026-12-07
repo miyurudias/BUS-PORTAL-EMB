@@ -6,16 +6,18 @@ $csrfToken = getCsrfToken();
 $isAdmin = ($currentUser['role'] === 'admin');
 ?>
 <!DOCTYPE html>
-<html lang="si" data-theme="dark" data-accent="purple">
+<html lang="si" data-theme="light" data-accent="purple">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
   <title>පාලන පුවරුව | Admin &amp; Staff Panel - EMB BUSES</title>
-  <link rel="stylesheet" href="https://fonts.cdnfonts.com/css/sf-pro-display">
+  <script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}</script>
   <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/singlish-to-sinhala/dist/sinhala-toggle.css">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="assets/vendor/singlish-to-sinhala-1.3.5/sinhala-toggle.css">
+  <link rel="stylesheet" href="styles.css?v=ui19">
   <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 </head>
 <body class="admin-portal">
   <div class="ambient-glow ambient-1"></div>
@@ -49,9 +51,10 @@ $isAdmin = ($currentUser['role'] === 'admin');
           <button class="lang-btn" id="langBtnEn" onclick="setAdminLanguage('en')">English</button>
         </div>
 
-        <!-- Theme Toggle (Light / Dark Solid Purple) -->
-        <button class="glass-btn glass-btn-icon" id="themeToggleBtn" onclick="toggleTheme()" title="Light/Dark">
-          <i class="fas fa-sun"></i>
+        <!-- Admin-only theme switch -->
+        <button type="button" class="admin-theme-switch" id="themeToggleBtn" role="switch" aria-checked="false" onclick="toggleTheme()">
+          <span class="admin-theme-label" id="adminThemeLabel">Light</span>
+          <span class="admin-theme-track" aria-hidden="true"><span class="admin-theme-thumb"><i class="fas fa-sun"></i></span></span>
         </button>
 
         <!-- Back to Passenger Portal -->
@@ -110,19 +113,19 @@ $isAdmin = ($currentUser['role'] === 'admin');
     <!-- Admin Section Navigation Tabs -->
     <div class="glass-tabs-container">
       <div class="glass-tabs" role="tablist">
-        <button class="glass-tab-btn active" data-admin-tab="buses" onclick="switchAdminTab('buses')">
+        <button type="button" class="glass-tab-btn active" id="adminTabBuses" role="tab" aria-selected="true" aria-controls="panel-buses" data-admin-tab="buses" onclick="switchAdminTab('buses')">
           <i class="fas fa-bus-alt"></i>
           <span id="admTabBusesText">බස් කාලසටහන් කළමනාකරණය</span>
         </button>
-        <button class="glass-tab-btn" data-admin-tab="fares" onclick="switchAdminTab('fares')">
+        <button type="button" class="glass-tab-btn" id="adminTabFares" role="tab" aria-selected="false" aria-controls="panel-fares" tabindex="-1" data-admin-tab="fares" onclick="switchAdminTab('fares')">
           <i class="fas fa-money-bill-wave"></i>
           <span id="admTabFaresText">2026 බස් ගාස්තු කළමනාකරණය</span>
         </button>
-        <button class="glass-tab-btn" data-admin-tab="tools" onclick="switchAdminTab('tools')">
+        <button type="button" class="glass-tab-btn" id="adminTabTools" role="tab" aria-selected="false" aria-controls="panel-tools" tabindex="-1" data-admin-tab="tools" onclick="switchAdminTab('tools')">
           <i class="fas fa-database"></i>
           <span id="admTabToolsText">Backup / Import / Reset</span>
         </button>
-        <button class="glass-tab-btn" data-admin-tab="account" onclick="switchAdminTab('account')">
+        <button type="button" class="glass-tab-btn" id="adminTabAccount" role="tab" aria-selected="false" aria-controls="panel-account" tabindex="-1" data-admin-tab="account" onclick="switchAdminTab('account')">
           <i class="fas fa-users-cog"></i>
           <span id="admTabAccountText"><?php echo $isAdmin ? 'ගිණුම් සහ සේවක කළමනාකරණය' : 'මුරපදය වෙනස් කිරීම'; ?></span>
         </button>
@@ -130,12 +133,13 @@ $isAdmin = ($currentUser['role'] === 'admin');
     </div>
 
     <!-- PANEL 1: Bus Schedules Management -->
-    <section id="panel-buses" class="admin-panel-section">
+    <section id="panel-buses" class="admin-panel-section" role="tabpanel" aria-labelledby="adminTabBuses" tabindex="0">
       <div class="filter-search-panel">
         <div class="search-row">
           <div class="search-input-wrapper">
             <i class="fas fa-search search-icon"></i>
-            <input type="text" id="admBusSearch" class="glass-input" placeholder="ගමනාන්තය, බස් අංකය, මාර්ගය, නම සොයන්න...">
+            <input type="text" id="admBusSearch" class="glass-input" aria-label="Search bus schedules" placeholder="ගමනාන්තය, බස් අංකය, මාර්ගය, නම සොයන්න...">
+            <div class="singlish-search-embed" id="adminSinglishSearchEmbed" aria-label="Sinhala typing assistance"></div>
           </div>
           <button type="button" class="glass-btn fb-btn-facebook" id="admFbCaptionBtn" onclick="openFbCaptionModal('auto')" title="Facebook Post Caption සාරාංශය (FB Post Caption Summary)">
             <i class="fab fa-facebook-f"></i>
@@ -149,7 +153,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
         </div>
 
         <div class="filter-chips-row">
-          <select id="admBusCategory" class="glass-select">
+          <select id="admBusCategory" class="glass-select" aria-label="Filter bus schedules by route">
             <option value="all">සියලු කාණ්ඩ (All Categories)</option>
             <option value="route03">03 පරණ පාර (Route 03)</option>
             <option value="route122">122 අලුත් පාර (Route 122)</option>
@@ -160,13 +164,13 @@ $isAdmin = ($currentUser['role'] === 'admin');
             <option value="other">අනෙක් දුර ගමන්</option>
           </select>
 
-          <select id="admBusDirection" class="glass-select">
+          <select id="admBusDirection" class="glass-select" aria-label="Filter bus schedules by direction">
             <option value="all">සියලු දිශාවන් (All Directions)</option>
             <option value="from_embilipitiya">පිටත්වීම් (From Embilipitiya)</option>
             <option value="to_embilipitiya">ඇඹිලිපිටියට (To Embilipitiya)</option>
           </select>
 
-          <select id="admBusService" class="glass-select">
+          <select id="admBusService" class="glass-select" aria-label="Filter bus schedules by service type">
             <option value="all">සියලු සේවා (All Services)</option>
             <option value="Normal">Normal</option>
             <option value="Semi-Luxury">Semi-Luxury</option>
@@ -174,13 +178,13 @@ $isAdmin = ($currentUser['role'] === 'admin');
             <option value="Expressway">Expressway</option>
           </select>
 
-          <select id="admBusSort" class="glass-select">
+          <select id="admBusSort" class="glass-select" aria-label="Sort bus schedules">
             <option value="time">වේලාව අනුව (By Time)</option>
             <option value="recent">මෑතදී යාවත්කාලීන කළ (Recently Updated)</option>
             <option value="destination">ගමනාන්තය අනුව (By Destination)</option>
           </select>
 
-          <select id="admBusPerPage" class="glass-select glass-select-sm">
+          <select id="admBusPerPage" class="glass-select glass-select-sm" aria-label="Bus schedules per page">
             <option value="10">10 / page</option>
             <option value="15" selected>15 / page</option>
             <option value="25">25 / page</option>
@@ -190,7 +194,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
       </div>
 
       <div class="fares-panel">
-        <div class="table-responsive">
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Bus schedule table, scroll horizontally to view all columns" data-scroll-hint-en="Swipe horizontally to view all columns" data-scroll-hint-si="සියලු තීරු බැලීමට පැත්තට අනුචලනය කරන්න">
           <table class="glass-table admin-table">
             <thead>
               <tr>
@@ -212,7 +216,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
     </section>
 
     <!-- PANEL 2: Fares Management -->
-    <section id="panel-fares" class="admin-panel-section" style="display: none;">
+    <section id="panel-fares" class="admin-panel-section" role="tabpanel" aria-labelledby="adminTabFares" tabindex="0" style="display: none;">
       <div class="fares-panel">
         <div class="fares-header">
           <h2 class="fares-title">
@@ -220,17 +224,17 @@ $isAdmin = ($currentUser['role'] === 'admin');
             <span id="admFaresTitleText">2026 බස් ගාස්තු සංස්කරණය</span>
           </h2>
           <div class="fares-toolbar">
-            <select id="admFareRouteFilter" class="glass-select">
+            <select id="admFareRouteFilter" class="glass-select" aria-label="Filter fares by route">
               <option value="all">All Routes</option>
             </select>
-            <select id="admFarePerPage" class="glass-select glass-select-sm">
+            <select id="admFarePerPage" class="glass-select glass-select-sm" aria-label="Fare records per page">
               <option value="15" selected>15 / page</option>
               <option value="25">25 / page</option>
               <option value="50">50 / page</option>
             </select>
             <div class="search-input-wrapper" style="min-width: 220px;">
               <i class="fas fa-search search-icon"></i>
-              <input type="text" id="admFareSearch" class="glass-input" placeholder="Search fares...">
+              <input type="text" id="admFareSearch" class="glass-input" aria-label="Search fares" placeholder="Search fares...">
             </div>
             <button class="glass-btn glass-btn-primary" onclick="openFareModal()">
               <i class="fas fa-plus-circle"></i>
@@ -239,7 +243,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
           </div>
         </div>
 
-        <div class="table-responsive">
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Fare table, scroll horizontally to view all columns" data-scroll-hint-en="Swipe horizontally to view all columns" data-scroll-hint-si="සියලු තීරු බැලීමට පැත්තට අනුචලනය කරන්න">
           <table class="glass-table admin-table">
             <thead>
               <tr>
@@ -259,7 +263,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
     </section>
 
     <!-- PANEL 3: Backup / Import / Reset -->
-    <section id="panel-tools" class="admin-panel-section" style="display: none;">
+    <section id="panel-tools" class="admin-panel-section" role="tabpanel" aria-labelledby="adminTabTools" tabindex="0" style="display: none;">
       <div class="tools-grid">
         <div class="tool-card">
           <div class="tool-icon stat-icon-blue"><i class="fas fa-file-export"></i></div>
@@ -294,7 +298,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
     </section>
 
     <!-- PANEL 4: Account & Employee Management -->
-    <section id="panel-account" class="admin-panel-section" style="display: none;">
+    <section id="panel-account" class="admin-panel-section" role="tabpanel" aria-labelledby="adminTabAccount" tabindex="0" style="display: none;">
       <div class="account-grid">
         <div class="account-self-col" style="display: flex; flex-direction: column; gap: 1.25rem;">
           <!-- Change Own Username -->
@@ -356,7 +360,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
               <i class="fas fa-user-plus"></i> <span>Add Staff</span>
             </button>
           </div>
-          <div class="table-responsive">
+          <div class="table-responsive" tabindex="0" role="region" aria-label="Staff accounts table, scroll horizontally to view all columns" data-scroll-hint-en="Swipe horizontally to view all columns" data-scroll-hint-si="සියලු තීරු බැලීමට පැත්තට අනුචලනය කරන්න">
             <table class="glass-table admin-table">
               <thead>
                 <tr>
@@ -383,14 +387,14 @@ $isAdmin = ($currentUser['role'] === 'admin');
     <div class="glass-modal">
       <div class="modal-header">
         <h3 class="modal-title" id="busModalTitle"><i class="fas fa-bus"></i> බස් කාලසටහන</h3>
-        <button class="modal-close-btn" onclick="closeBusModal()"><i class="fas fa-times"></i></button>
+        <button type="button" class="modal-close-btn" onclick="closeBusModal()" aria-label="Close dialog"><i class="fas fa-times" aria-hidden="true"></i></button>
       </div>
       <form id="busForm" class="modal-form">
         <input type="hidden" id="formBusId">
         <div class="form-grid-2">
           <div class="form-group">
             <label for="formTime">පිටත්වීමේ වේලාව (Time)* :</label>
-            <input type="text" id="formTime" placeholder="06:45" required>
+            <input type="text" id="formTime" placeholder="06:45" data-dialog-initial-focus required>
           </div>
           <div class="form-group">
             <label for="formRoute">මාර්ග අංකය (Route No)* :</label>
@@ -494,14 +498,14 @@ $isAdmin = ($currentUser['role'] === 'admin');
           <i class="fab fa-facebook-square" style="color: #60a5fa;"></i>
           <span id="fbModalTitleText">Facebook Post Caption සාරාංශය</span>
         </h3>
-        <button type="button" class="modal-close-btn" onclick="closeFbCaptionModal()" title="Close"><i class="fas fa-times"></i></button>
+        <button type="button" class="modal-close-btn" onclick="closeFbCaptionModal()" title="Close" aria-label="Close dialog"><i class="fas fa-times" aria-hidden="true"></i></button>
       </div>
 
       <div class="modal-form">
         <div class="form-grid-2">
           <div class="form-group">
             <label for="fbSourceSelect" id="fbSourceLabel">ඇතුළත් කළ යුතු කාලසටහන් (Source):</label>
-            <select id="fbSourceSelect" onchange="loadAndBuildFbCaption()">
+            <select id="fbSourceSelect" data-dialog-initial-focus onchange="loadAndBuildFbCaption()">
               <option value="session">මෙම සැසියේ වෙනස් කළ බස් රථ (Session Changes)</option>
               <option value="today">අද යාවත්කාලීන කළ බස් රථ (Updated Today)</option>
               <option value="recent">මෑතදී යාවත්කාලීන කළ 15 (Recent 15 Updates)</option>
@@ -569,14 +573,14 @@ $isAdmin = ($currentUser['role'] === 'admin');
     <div class="glass-modal" style="max-width: 520px;">
       <div class="modal-header">
         <h3 class="modal-title" id="fareModalTitle"><i class="fas fa-coins"></i> ගාස්තු සංස්කරණය</h3>
-        <button class="modal-close-btn" onclick="closeFareModal()"><i class="fas fa-times"></i></button>
+        <button type="button" class="modal-close-btn" onclick="closeFareModal()" aria-label="Close dialog"><i class="fas fa-times" aria-hidden="true"></i></button>
       </div>
       <form id="fareForm" class="modal-form">
         <input type="hidden" id="formFareId">
         <div class="form-grid-2">
           <div class="form-group">
             <label for="formFareRoute">Route No* :</label>
-            <input type="text" id="formFareRoute" placeholder="3-1, 122, EX" required>
+            <input type="text" id="formFareRoute" placeholder="3-1, 122, EX" data-dialog-initial-focus required>
           </div>
           <div class="form-group">
             <label for="formFareType">Service Type* :</label>
@@ -609,13 +613,13 @@ $isAdmin = ($currentUser['role'] === 'admin');
   <div class="modal-overlay" id="userModal">
     <div class="glass-modal" style="max-width: 480px;">
       <div class="modal-header">
-        <h3 class="modal-title"><i class="fas fa-user-plus"></i> නව සේවක ගිණුමක් (Create Staff User)</h3>
-        <button class="modal-close-btn" onclick="closeUserModal()"><i class="fas fa-times"></i></button>
+        <h3 class="modal-title" id="userModalTitle"><i class="fas fa-user-plus"></i> නව සේවක ගිණුමක් (Create Staff User)</h3>
+        <button type="button" class="modal-close-btn" onclick="closeUserModal()" aria-label="Close dialog"><i class="fas fa-times" aria-hidden="true"></i></button>
       </div>
       <form id="userForm" class="modal-form">
         <div class="form-group">
           <label for="uUsername">Username* :</label>
-          <input type="text" id="uUsername" pattern="[A-Za-z0-9_.-]{3,32}" placeholder="staff01" required>
+          <input type="text" id="uUsername" pattern="[A-Za-z0-9_.-]{3,32}" placeholder="staff01" data-dialog-initial-focus required>
         </div>
         <div class="form-group">
           <label for="uFullName">Full Name* :</label>
@@ -644,14 +648,14 @@ $isAdmin = ($currentUser['role'] === 'admin');
   <div class="modal-overlay" id="editUserModal">
     <div class="glass-modal" style="max-width: 460px;">
       <div class="modal-header">
-        <h3 class="modal-title"><i class="fas fa-user-edit"></i> <span id="editUserModalTitle">ගිණුම සංස්කරණය (Change Username / Name)</span></h3>
-        <button type="button" class="modal-close-btn" onclick="closeEditUserModal()"><i class="fas fa-times"></i></button>
+        <h3 class="modal-title" id="editUserTitle"><i class="fas fa-user-edit"></i> <span id="editUserModalTitle">ගිණුම සංස්කරණය (Change Username / Name)</span></h3>
+        <button type="button" class="modal-close-btn" onclick="closeEditUserModal()" aria-label="Close dialog"><i class="fas fa-times" aria-hidden="true"></i></button>
       </div>
       <form id="editUserForm" class="modal-form">
         <input type="hidden" id="editUserId">
         <div class="form-group">
           <label for="editUUsername">Username (3-32 chars)* :</label>
-          <input type="text" id="editUUsername" pattern="[A-Za-z0-9_.-]{3,32}" required>
+          <input type="text" id="editUUsername" pattern="[A-Za-z0-9_.-]{3,32}" data-dialog-initial-focus required>
         </div>
         <div class="form-group">
           <label for="editUFullName">Full Name* :</label>
@@ -666,7 +670,29 @@ $isAdmin = ($currentUser['role'] === 'admin');
   </div>
   <?php endif; ?>
 
-  <div class="toast-container" id="toastContainer"></div>
+  <dialog class="admin-action-dialog" id="adminConfirmDialog" aria-labelledby="adminConfirmTitle" aria-describedby="adminConfirmDescription">
+    <h2 id="adminConfirmTitle"></h2>
+    <p id="adminConfirmDescription"></p>
+    <form method="dialog" class="modal-footer">
+      <button class="glass-btn" value="cancel" formnovalidate id="adminConfirmCancel">Cancel</button>
+      <button class="glass-btn glass-btn-danger" value="confirm" id="adminConfirmAccept">Confirm</button>
+    </form>
+  </dialog>
+
+  <dialog class="admin-action-dialog" id="adminPasswordDialog" aria-labelledby="adminPasswordTitle" aria-describedby="adminPasswordDescription">
+    <h2 id="adminPasswordTitle"></h2>
+    <p id="adminPasswordDescription"></p>
+    <form id="adminPasswordForm">
+      <label for="adminPasswordInput" id="adminPasswordLabel"></label>
+      <input id="adminPasswordInput" type="password" minlength="6" autocomplete="new-password" required>
+      <div class="modal-footer">
+        <button type="button" class="glass-btn" id="adminPasswordCancel">Cancel</button>
+        <button type="submit" class="glass-btn glass-btn-primary" id="adminPasswordAccept">Save password</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast-container" id="toastContainer" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <script>
     window.ADMIN_BOOT = <?php echo json_encode([
@@ -680,8 +706,9 @@ $isAdmin = ($currentUser['role'] === 'admin');
     ], JSON_UNESCAPED_UNICODE); ?>;
   </script>
   <script>window.SINGLISH_NO_AUTO_INIT = true;</script>
-  <script src="https://cdn.jsdelivr.net/npm/singlish-to-sinhala/dist/singlish-to-sinhala.min.js"></script>
-  <script src="translations.js"></script>
-  <script src="admin.js"></script>
+  <script src="assets/vendor/singlish-to-sinhala-1.3.5/singlish-to-sinhala.min.js"></script>
+  <script src="translations.js?v=ui19"></script>
+  <script src="admin.js?v=ui19"></script>
+  <script src="interface.js?v=ui19"></script>
 </body>
 </html>
