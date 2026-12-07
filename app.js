@@ -8,8 +8,8 @@ const state = {
   operatorFilter: 'all',
   sortBy: 'time',
   viewMode: localStorage.getItem('embilipitiya_view_mode') || 'side-by-side',
-  theme: localStorage.getItem('theme') || 'dark',
-  accent: localStorage.getItem('embilipitiya_accent_color') || 'jade',
+  theme: localStorage.getItem('theme') === 'light' ? 'light' : 'dark',
+  accent: 'purple',
   lang: localStorage.getItem('embilipitiya_lang') || 'si',
 
   // Bus pagination state
@@ -43,12 +43,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const urlParams = new URLSearchParams(window.location.search);
   const initialTab = urlParams.get('tab');
   if (initialTab) {
-    const tabBtn = document.querySelector(`.glass-tab-btn[data-tab="${initialTab}"]`);
-    if (tabBtn) {
-      document.querySelectorAll('.glass-tab-btn').forEach(b => b.classList.remove('active'));
-      tabBtn.classList.add('active');
+    const validTab = document.querySelector(`.glass-tab-btn[data-tab="${initialTab}"], .sidebar-btn[data-sidebar-tab="${initialTab}"]`);
+    if (validTab) {
       state.activeTab = initialTab;
+      syncTabButtonsActive();
     }
+  }
+
+  // Ensure Colombo comparison body starts collapsed cleanly
+  const compBanner = document.getElementById('routeComparisonBanner');
+  const compBody = document.getElementById('comparisonBody');
+  if (compBanner && compBody) {
+    compBody.hidden = compBanner.classList.contains('is-collapsed');
   }
 
   // Sync per-page select
@@ -58,11 +64,17 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   setLanguage(state.lang, false);
+  syncMobileNavActive();
+  updateActiveFilterBadge();
+  updateNetworkStatus();
+  window.addEventListener('online', updateNetworkStatus);
+  window.addEventListener('offline', updateNetworkStatus);
   loadCalculatorFares();
   fetchBuses();
   if (state.activeTab === 'fares') {
     fetchFares();
   }
+  initDesktopSinglishKeyboard();
   initPWA();
 
   // Refresh Next Bus countdown every 60 seconds
@@ -136,7 +148,7 @@ async function fetchBuses(showLoader = true) {
     }
 
     state.lastBusPayload = data;
-    renderDashboard(data.stats);
+    renderUpcomingRoutes(data.upcomingByRoute);
     renderTabCounts(data.tabCounts);
     renderNextBus(data.nextBus);
     renderBusContent(data);
@@ -154,14 +166,30 @@ async function fetchBuses(showLoader = true) {
   }
 }
 
-// Render Dashboard Stat Counters
-function renderDashboard(stats) {
-  if (!stats) return;
-  setText('statTotalBuses', String(stats.total ?? 0));
-  setText('statExpressway', String(stats.expressway ?? 0));
-  setText('statRoute03', String(stats.route03 ?? 0));
-  setText('statRoute122', String(stats.route122 ?? 0));
-  setText('statLongDistance', String(stats.longDistance ?? 0));
+// Render Upcoming Bus Cards per Main Route
+function renderUpcomingRoutes(upcomingByRoute) {
+  const t = UI_TRANSLATIONS[state.lang];
+  const slots = [
+    { key: 'route03', timeId: 'upRoute03Time', descId: 'upRoute03Desc' },
+    { key: 'route122', timeId: 'upRoute122Time', descId: 'upRoute122Desc' },
+    { key: 'expressway', timeId: 'upExTime', descId: 'upExDesc' },
+    { key: 'route69', timeId: 'upR69Time', descId: 'upR69Desc' }
+  ];
+
+  slots.forEach(({ key, timeId, descId }) => {
+    const entry = upcomingByRoute ? upcomingByRoute[key] : null;
+    if (!entry || !entry.bus) {
+      setText(timeId, '--:--');
+      setText(descId, t.noBusScheduled);
+      return;
+    }
+    const bus = entry.bus;
+    const dest = translateDynamicText(bus.destination || '', state.lang);
+    const svc = translateDynamicText(bus.serviceType || bus.operator || '', state.lang);
+    const tomorrowSuffix = entry.isTomorrow ? ` ${t.nextBusTomorrow}` : '';
+    setText(timeId, `${bus.time}${tomorrowSuffix}`);
+    setText(descId, `${dest}${svc ? ` • ${svc}` : ''}`);
+  });
 }
 
 // Update Badges on Category Tabs
@@ -387,51 +415,32 @@ function renderBusCard(bus) {
   const notes = translateDynamicText(bus.notes, state.lang);
 
   return `
-    <div class="bus-card" id="card-${bus.id}">
-      <div>
-        <div class="bus-card-top">
-          <div class="time-wrapper">
-            <span class="dep-time">${escapeHtml(bus.time)}</span>
-            <span class="route-pill">${escapeHtml(bus.route || (isEn ? 'Route' : 'මාර්ගය'))}</span>
-          </div>
-          <div class="badge-group">
-            ${operatorBadge}
-            ${serviceBadge}
-          </div>
+    <div class="bus-card bus-strip" id="card-${bus.id}">
+      <div class="strip-time-col">
+        <span class="dep-time">${escapeHtml(bus.time)}</span>
+        <span class="route-pill">${escapeHtml(bus.route || (isEn ? 'Route' : 'මාර්ගය'))}</span>
+      </div>
+
+      <div class="strip-main-col">
+        <div class="strip-top-line">
+          <span class="bus-destination">${escapeHtml(destination)}</span>
+          <span class="strip-dir-tag">${directionIcon}</span>
         </div>
-
-        <div class="bus-card-body">
-          <div class="bus-destination">${escapeHtml(destination)}</div>
-          <div class="bus-meta-row">
-            ${directionIcon}
-            <span>•</span>
-            <span><strong>${escapeHtml(busName)}</strong></span>
-            ${bus.busNumber && bus.busNumber !== '-' ? `<span class="bus-plate">${escapeHtml(bus.busNumber)}</span>` : ''}
-          </div>
-
-          ${via ? `
-            <div class="bus-via-box">
-              <i class="fas fa-route" style="color: var(--theme-primary); margin-right: 0.35rem;"></i>
-              <strong>${escapeHtml(t.viaPrefix)}</strong> ${escapeHtml(via)}
-            </div>
-          ` : ''}
-
-          ${notes ? `
-            <div class="bus-notes">
-              <i class="fas fa-info-circle" style="color: #94a3b8; margin-right: 0.25rem;"></i>
-              ${escapeHtml(notes)}
-            </div>
-          ` : ''}
+        <div class="strip-meta-line">
+          <span class="strip-bus-name"><strong>${escapeHtml(busName)}</strong></span>
+          ${bus.busNumber && bus.busNumber !== '-' ? `<span class="bus-plate">${escapeHtml(bus.busNumber)}</span>` : ''}
+          ${via ? `<span class="strip-via"><i class="fas fa-route"></i> ${escapeHtml(via)}</span>` : ''}
+          ${notes ? `<span class="strip-note"><i class="fas fa-info-circle"></i> ${escapeHtml(notes)}</span>` : ''}
         </div>
       </div>
 
-      ${bookingHtml ? `
-        <div class="bus-card-footer">
-          <div class="booking-actions">
-            ${bookingHtml}
-          </div>
+      <div class="strip-right-col">
+        <div class="badge-group">
+          ${operatorBadge}
+          ${serviceBadge}
         </div>
-      ` : ''}
+        ${bookingHtml ? `<div class="booking-actions">${bookingHtml}</div>` : ''}
+      </div>
     </div>
   `;
 }
@@ -663,21 +672,24 @@ function updateCalculatorDisplay(selected) {
 }
 
 // Language Switching Function
+window.toggleLanguage = function() {
+  setLanguage(state.lang === 'si' ? 'en' : 'si', true);
+};
+
 window.setLanguage = function(lang, showNotification = true) {
   state.lang = lang;
   localStorage.setItem('embilipitiya_lang', lang);
   document.documentElement.setAttribute('lang', lang);
 
-  const btnSi = document.getElementById('langBtnSi');
-  const btnEn = document.getElementById('langBtnEn');
-  if (btnSi && btnEn) {
-    btnSi.classList.toggle('active', lang === 'si');
-    btnEn.classList.toggle('active', lang === 'en');
-  }
+  const sbCode = document.getElementById('sidebarLangCode');
+  const sbLabel = document.getElementById('sbLangLabel');
+  if (sbCode) sbCode.textContent = lang === 'si' ? 'EN' : 'සිං';
+  if (sbLabel) sbLabel.textContent = lang === 'si' ? 'English' : 'සිංහල';
 
   applyLanguageUI();
 
   if (state.lastBusPayload) {
+    renderUpcomingRoutes(state.lastBusPayload.upcomingByRoute);
     renderNextBus(state.lastBusPayload.nextBus);
     renderBusContent(state.lastBusPayload);
   }
@@ -697,20 +709,33 @@ function applyLanguageUI() {
 
   setText('brandTitle', t.appTitle);
   setText('brandSubtitle', `<i class="fas fa-map-marker-alt" style="color: #f87171;"></i> <span>${escapeHtml(t.appSubtitle)}</span>`, true);
-  setText('colorPickerMenuTitle', t.colorPickerTitle);
   setText('installAppBtnText', t.installAppBtn);
   setText('staffLoginBtnText', t.staffLoginBtn);
   setText('adminPanelBtnText', t.adminPanelBtn);
   setText('logoutBtnText', t.logoutBtn);
+  setText('sbAllLabel', t.tabAll);
+  setText('sbFaresLabel', t.tabFares);
+  setText('sbBookingLabel', t.tabBooking);
+  setText('sbDarkModeLabel', state.lang === 'si' ? 'ආලෝක/අඳුරු' : 'Dark/Light');
+  setText('sbPrintLabel', t.printBtn);
   setText('passengerViewBadgeText', t.passengerViewNotice);
   setText('perPageLabelText', t.perPageLabel);
 
-  // Dashboard Stat Labels
-  setText('statTotalLabel', t.statTotalBuses);
-  setText('statExpresswayLabel', t.statExpressway);
-  setText('statRoute03Label', t.statRoute03);
-  setText('statRoute122Label', t.statRoute122);
-  setText('statLongDistLabel', t.statLongDistance);
+  // Reserved Side Ad Slots
+  setText('adLeftTitle', t.adSpaceTitle);
+  setText('adLeftSub', `${t.adSpaceSub} (160×600)`);
+  setText('adRightTitle', t.adSpaceTitle);
+  setText('adRightSub', `${t.adSpaceSub} (160×600)`);
+
+  // Upcoming Main Route Cards
+  setText('upRoute03Title', t.upRoute03);
+  setText('upRoute122Title', t.upRoute122);
+  setText('upExTitle', t.upEx);
+  setText('upRoute69Title', t.upRoute69);
+  setText('upNextTag1', t.upNextTag);
+  setText('upNextTag2', t.upNextTag);
+  setText('upNextTag3', t.upNextTag);
+  setText('upNextTag4', t.upNextTag);
 
   // Route Comparison Banner
   setText('compTitleText', t.compTitle);
@@ -736,6 +761,8 @@ function applyLanguageUI() {
   setText('route122NormalLabel', t.normalFareLabel);
   setText('route122SemiLabel', t.semiFareLabel);
 
+  setText('expresswayDistLabel', t.distLabel);
+  setText('expresswayDistVal', t.approxDistExpressway);
   setText('expresswayAccessLabel', t.accessLabel);
   setText('expresswayTimeLabel', t.timeLabel);
   setText('expresswayAccessVal', t.accessExpressway);
@@ -746,8 +773,7 @@ function applyLanguageUI() {
   setText('noticeText', t.noticeText, true);
   setText('nextBusLabelText', t.nextBusLabel);
 
-  // Tabs
-  setText('tabAllText', t.tabAll);
+  // Route Type Tabs
   setText('tabRoute03Text', t.tabRoute03);
   setText('tabRoute122Text', t.tabRoute122);
   setText('tabExpresswayText', t.tabExpressway);
@@ -755,12 +781,30 @@ function applyLanguageUI() {
   setText('tabSouthernText', t.tabSouthern);
   setText('tabUvaText', t.tabUva);
   setText('tabOtherText', t.tabOther);
-  setText('tabFaresText', t.tabFares);
-  setText('tabBookingText', t.tabBooking);
 
   // Search & Filter
   const sInput = document.getElementById('searchInput');
   if (sInput) sInput.placeholder = t.searchPlaceholder;
+  setText('filtersBtnText', t.filtersBtnText);
+  setText('filterModalTitle', `<i class="fas fa-sliders-h"></i> ${escapeHtml(t.filterModalTitle)}`, true);
+  setText('applyFiltersBtnText', t.applyFiltersBtn);
+  setText('quickTimeLabel', `<i class="far fa-clock"></i> ${escapeHtml(t.quickTimeLabel)}`, true);
+  setText('chipMorningText', t.chipMorning);
+  setText('chipAfternoonText', t.chipAfternoon);
+  setText('chipEveningText', t.chipEvening);
+  setText('chipNightText', t.chipNight);
+
+  const compBanner = document.getElementById('routeComparisonBanner');
+  const isCollapsed = compBanner ? compBanner.classList.contains('is-collapsed') : true;
+  setText('compToggleText', isCollapsed ? t.compDetailsBtn : t.compHideBtn);
+
+  setText('mobAllText', t.mobAll);
+  setText('mob03Text', t.mob03);
+  setText('mob122Text', t.mob122);
+  setText('mobExText', t.mobEx);
+  setText('mobFaresText', t.mobFares);
+  setText('mobSearchText', t.mobSearch);
+
   setText('resetFiltersBtnText', t.resetFiltersBtn);
   setText('viewSideText', t.viewModeSide);
   setText('viewGridText', t.viewModeGrid);
@@ -829,56 +873,40 @@ function updateSelectOptions(selectId, options) {
   select.value = currentVal;
 }
 
-// Accent Color Theme Management
-function applyAccentColor(accent) {
-  state.accent = accent;
-  document.documentElement.setAttribute('data-accent', accent);
-  localStorage.setItem('embilipitiya_accent_color', accent);
-
-  document.querySelectorAll('.color-option-item').forEach(item => {
-    item.classList.toggle('active', item.getAttribute('data-color') === accent);
-  });
+// Fixed Solid Purple Theme (Light & Dark Mode Only)
+function applyAccentColor() {
+  state.accent = 'purple';
+  document.documentElement.setAttribute('data-accent', 'purple');
 }
-
-window.setAccentColor = function(color) {
-  applyAccentColor(color);
-  toggleColorPicker(false);
-  const msg = state.lang === 'si'
-    ? `තේමා වර්ණය (${color.toUpperCase()}) සාර්ථකව වෙනස් කරන ලදී`
-    : `Theme color updated to ${color.toUpperCase()}`;
-  showToast(msg, 'info');
-};
-
-window.toggleColorPicker = function(arg) {
-  if (arg && arg.stopPropagation) {
-    arg.stopPropagation();
-  }
-  const menu = document.getElementById('colorPickerMenu');
-  const toggleBtn = document.getElementById('colorPickerToggle');
-  if (!menu) return;
-
-  if (typeof arg === 'boolean') {
-    menu.classList.toggle('active', arg);
-    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', arg ? 'true' : 'false');
-  } else {
-    const isNowActive = menu.classList.toggle('active');
-    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', isNowActive ? 'true' : 'false');
-  }
-};
 
 // Dark / Light Theme Switching
 function applyTheme(theme) {
-  state.theme = theme;
-  document.documentElement.setAttribute('data-theme', theme);
-  localStorage.setItem('theme', theme);
+  const normalized = theme === 'light' ? 'light' : 'dark';
+  state.theme = normalized;
+  document.documentElement.setAttribute('data-theme', normalized);
+  localStorage.setItem('theme', normalized);
+
+  const meta = document.getElementById('themeColorMeta');
+  if (meta) {
+    meta.setAttribute('content', normalized === 'light' ? '#7c3aed' : '#4c1d95');
+  }
+
   const themeBtn = document.getElementById('themeToggleBtn');
   if (themeBtn) {
-    themeBtn.innerHTML = theme === 'light' ? '<i class="fas fa-moon"></i>' : '<i class="fas fa-sun"></i>';
+    const icon = themeBtn.querySelector('i');
+    if (icon) {
+      icon.className = normalized === 'light' ? 'fas fa-moon' : 'fas fa-sun';
+    }
   }
 }
 
 window.toggleTheme = function() {
-  applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+  const nextTheme = state.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(nextTheme);
+  const msg = state.lang === 'si'
+    ? (nextTheme === 'light' ? 'දම් ආලෝක තේමාව (Light Mode)' : 'දම් අඳුරු තේමාව (Dark Mode)')
+    : (nextTheme === 'light' ? 'Purple Light Mode enabled' : 'Purple Dark Mode enabled');
+  showToast(msg, 'info');
 };
 
 // View Mode Switching
@@ -919,6 +947,7 @@ window.resetFilters = function() {
 
   const sInput = document.getElementById('searchInput');
   if (sInput) sInput.value = '';
+  document.querySelectorAll('.time-chip-btn').forEach(btn => btn.classList.remove('active'));
   const dSelect = document.getElementById('directionFilterSelect');
   if (dSelect) dSelect.value = 'all';
   const sSelect = document.getElementById('serviceFilterSelect');
@@ -928,9 +957,171 @@ window.resetFilters = function() {
   const sortSelect = document.getElementById('sortSelect');
   if (sortSelect) sortSelect.value = 'time';
 
+  updateActiveFilterBadge();
   fetchBuses(false);
   showToast(t.toastFiltersReset, 'info');
 };
+
+// Small-Buttoned Sidebar Toggle (Mobile Drawer)
+window.toggleSidebar = function(force) {
+  const sidebar = document.getElementById('appSidebar');
+  const backdrop = document.getElementById('sidebarBackdrop');
+  if (!sidebar) return;
+  const open = typeof force === 'boolean' ? force : !sidebar.classList.contains('open');
+  sidebar.classList.toggle('open', open);
+  if (backdrop) backdrop.classList.toggle('active', open);
+};
+
+// Filter Popup Modal Controls
+window.openFilterModal = function() {
+  document.getElementById('filterModal')?.classList.add('active');
+};
+
+window.closeFilterModal = function() {
+  document.getElementById('filterModal')?.classList.remove('active');
+};
+
+function updateActiveFilterBadge() {
+  let count = 0;
+  if (state.directionFilter !== 'all') count++;
+  if (state.serviceFilter !== 'all') count++;
+  if (state.operatorFilter !== 'all') count++;
+  if (state.sortBy !== 'time') count++;
+  const q = state.searchQuery.trim().toLowerCase();
+  if (['morning', 'afternoon', 'evening', 'night'].includes(q)) count++;
+
+  const badge = document.getElementById('activeFilterCount');
+  if (badge) {
+    badge.textContent = String(count);
+    badge.style.display = count > 0 ? 'inline-flex' : 'none';
+  }
+
+  const quickClearBtn = document.getElementById('quickClearBtn');
+  if (quickClearBtn) {
+    quickClearBtn.style.display = (count > 0 || state.searchQuery.trim() !== '') ? 'inline-flex' : 'none';
+  }
+}
+
+// Collapsible Route Comparison Toggle
+window.toggleComparisonBanner = function(event) {
+  if (event && event.stopPropagation) {
+    event.stopPropagation();
+  }
+  const banner = document.getElementById('routeComparisonBanner');
+  const body = document.getElementById('comparisonBody');
+  const icon = document.getElementById('compToggleIcon');
+  const t = UI_TRANSLATIONS[state.lang];
+  if (!banner) return;
+  const nowCollapsed = banner.classList.toggle('is-collapsed');
+  if (body) {
+    body.hidden = nowCollapsed;
+  }
+  setText('compToggleText', nowCollapsed ? t.compDetailsBtn : t.compHideBtn);
+  if (icon) {
+    icon.className = nowCollapsed ? 'fas fa-chevron-down' : 'fas fa-chevron-up';
+  }
+};
+
+function syncTabButtonsActive() {
+  document.querySelectorAll('.glass-tab-btn[data-tab]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-tab') === state.activeTab);
+  });
+  document.querySelectorAll('.sidebar-btn[data-sidebar-tab]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-sidebar-tab') === state.activeTab);
+  });
+}
+
+// Sidebar Top Logo Home Action
+window.goHome = function() {
+  quickSelectTab('all');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+// Quick Select Category Tab (from sidebar, upcoming route cards, or mobile bottom bar)
+window.quickSelectTab = function(tabName) {
+  state.activeTab = tabName || 'all';
+  state.gridPage = 1;
+  state.depPage = 1;
+  state.arrPage = 1;
+
+  syncTabButtonsActive();
+  syncMobileNavActive();
+
+  if (window.innerWidth <= 768) {
+    toggleSidebar(false);
+  }
+
+  fetchBuses(true);
+};
+
+window.mobileNavSelect = function(tabName) {
+  quickSelectTab(tabName);
+  const target = tabName === 'fares'
+    ? document.getElementById('faresSection')
+    : document.getElementById('timetableHeaderBar');
+  target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+window.focusMobileSearch = function() {
+  if (state.activeTab === 'fares') {
+    const fInput = document.getElementById('faresSearchInput');
+    if (fInput) {
+      fInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => fInput.focus(), 300);
+    }
+    return;
+  }
+  const sInput = document.getElementById('searchInput');
+  if (sInput) {
+    sInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => sInput.focus(), 300);
+  }
+};
+
+function syncMobileNavActive() {
+  document.querySelectorAll('.mob-nav-btn[data-mob-tab]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-mob-tab') === state.activeTab);
+  });
+}
+
+// Quick Time Search Chip Toggle
+window.applyQuickSearch = function(term) {
+  const sInput = document.getElementById('searchInput');
+  const isSame = state.searchQuery.trim().toLowerCase() === term.toLowerCase();
+  const nextVal = isSame ? '' : term;
+
+  if (state.activeTab === 'fares') {
+    quickSelectTab('all');
+  }
+
+  state.searchQuery = nextVal;
+  state.gridPage = 1;
+  state.depPage = 1;
+  state.arrPage = 1;
+  if (sInput) sInput.value = nextVal;
+
+  syncTimeChipButtons();
+  updateActiveFilterBadge();
+  fetchBuses(false);
+};
+
+function syncTimeChipButtons() {
+  const q = state.searchQuery.trim().toLowerCase();
+  document.querySelectorAll('.time-chip-btn').forEach(btn => {
+    const onClickAttr = btn.getAttribute('onclick') || '';
+    const m = onClickAttr.match(/applyQuickSearch\('([^']+)'\)/);
+    btn.classList.toggle('active', Boolean(m && m[1] === q));
+  });
+}
+
+function updateNetworkStatus() {
+  const pill = document.getElementById('networkStatusPill');
+  const txt = document.getElementById('networkStatusText');
+  if (!pill || !txt) return;
+  const online = navigator.onLine !== false;
+  pill.classList.toggle('is-offline', !online);
+  txt.textContent = online ? 'Online' : 'Offline';
+}
 
 window.printTimetable = function() {
   window.print();
@@ -962,13 +1153,7 @@ function setupEventListeners() {
   const tabs = document.querySelectorAll('.glass-tab-btn');
   tabs.forEach(tab => {
     tab.addEventListener('click', () => {
-      tabs.forEach(t => t.classList.remove('active'));
-      tab.classList.add('active');
-      state.activeTab = tab.getAttribute('data-tab');
-      state.gridPage = 1;
-      state.depPage = 1;
-      state.arrPage = 1;
-      fetchBuses(true);
+      quickSelectTab(tab.getAttribute('data-tab'));
     });
   });
 
@@ -979,8 +1164,17 @@ function setupEventListeners() {
       state.gridPage = 1;
       state.depPage = 1;
       state.arrPage = 1;
+      syncTimeChipButtons();
+      updateActiveFilterBadge();
       clearTimeout(busSearchTimer);
       busSearchTimer = setTimeout(() => fetchBuses(false), 250);
+    });
+  }
+
+  const filterModal = document.getElementById('filterModal');
+  if (filterModal) {
+    filterModal.addEventListener('click', (e) => {
+      if (e.target === filterModal) closeFilterModal();
     });
   }
 
@@ -1031,6 +1225,7 @@ function setupEventListeners() {
       state.gridPage = 1;
       state.depPage = 1;
       state.arrPage = 1;
+      updateActiveFilterBadge();
       fetchBuses(false);
     });
   }
@@ -1042,6 +1237,7 @@ function setupEventListeners() {
       state.gridPage = 1;
       state.depPage = 1;
       state.arrPage = 1;
+      updateActiveFilterBadge();
       fetchBuses(false);
     });
   }
@@ -1053,6 +1249,7 @@ function setupEventListeners() {
       state.gridPage = 1;
       state.depPage = 1;
       state.arrPage = 1;
+      updateActiveFilterBadge();
       fetchBuses(false);
     });
   }
@@ -1064,16 +1261,10 @@ function setupEventListeners() {
       state.gridPage = 1;
       state.depPage = 1;
       state.arrPage = 1;
+      updateActiveFilterBadge();
       fetchBuses(false);
     });
   }
-
-  document.addEventListener('click', (e) => {
-    const dropdown = document.querySelector('.color-picker-dropdown');
-    if (dropdown && !dropdown.contains(e.target)) {
-      toggleColorPicker(false);
-    }
-  });
 }
 
 function escapeHtml(str) {
@@ -1141,3 +1332,77 @@ window.triggerAppInstall = function() {
     }
   }
 };
+
+// ==========================================================================
+// Desktop-Only Singlish-to-Sinhala Keyboard (Embedded Right-Aligned in Search Bar)
+// ==========================================================================
+function bindSinglishSearchInputSync(inputEl) {
+  if (!inputEl || inputEl.dataset.singlishSyncBound === '1') return;
+  inputEl.dataset.singlishSyncBound = '1';
+
+  let lastValue = inputEl.value;
+  let syncTimer = null;
+
+  function checkAndNotify() {
+    if (inputEl.value !== lastValue) {
+      lastValue = inputEl.value;
+      inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+
+  inputEl.addEventListener('input', () => {
+    lastValue = inputEl.value;
+  });
+
+  inputEl.addEventListener('keyup', () => {
+    checkAndNotify();
+    const delay = (typeof window.SINHALA_TYPING_DELAY === 'number' ? window.SINHALA_TYPING_DELAY : 500) + 60;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(checkAndNotify, delay);
+  });
+
+  inputEl.addEventListener('blur', checkAndNotify);
+}
+
+function initDesktopSinglishKeyboard() {
+  const isDesktop = () => window.innerWidth > 768;
+  let resizeTimer = null;
+
+  function syncDesktopSinglish() {
+    const wrapper = document.getElementById('searchInputWrapper');
+    const embedSlot = document.getElementById('singlishSearchEmbed');
+
+    if (!isDesktop()) {
+      if (wrapper) wrapper.classList.remove('has-singlish-toggle');
+      if (window.singlishToSinhala && typeof window.singlishToSinhala.disable === 'function' && window.singlishToSinhala.isEnabled()) {
+        window.singlishToSinhala.disable();
+      }
+      return;
+    }
+
+    if (!window.singlishToSinhala && typeof window.SinglishToSinhala === 'function') {
+      window.singlishToSinhala = window.SinglishToSinhala({
+        autoAddToggle: true,
+        togglePosition: 'bottom-right',
+        startEnabled: localStorage.getItem('sinhalaInputEnabled') === 'true'
+      });
+    }
+
+    const toggleEl = document.getElementById('sinhala-toggle-container');
+    if (toggleEl && embedSlot && wrapper) {
+      if (toggleEl.parentElement !== embedSlot) {
+        embedSlot.appendChild(toggleEl);
+      }
+      wrapper.classList.add('has-singlish-toggle');
+    }
+
+    bindSinglishSearchInputSync(document.getElementById('searchInput'));
+    bindSinglishSearchInputSync(document.getElementById('faresSearchInput'));
+  }
+
+  syncDesktopSinglish();
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(syncDesktopSinglish, 150);
+  });
+}

@@ -1,14 +1,20 @@
-// Embilipitiya Bus Portal - Service Worker (PHP + SQLite Network-First for Dynamic Endpoints)
-const CACHE_NAME = 'embilipitiya-bus-php-v2.0';
+// EMB BUSES - Mobile PWA Service Worker (v2.6)
+const CACHE_NAME = 'emb-buses-php-v2.6';
 
 const STATIC_ASSETS = [
   './styles.css',
   './translations.js',
   './app.js',
   './manifest.json',
+  './fonts/AFSandarenu-Regular.ttf',
+  './assets/fontawesome/css/all.min.css',
+  './assets/fontawesome/webfonts/fa-solid-900.woff2',
+  './assets/fontawesome/webfonts/fa-regular-400.woff2',
+  './assets/fontawesome/webfonts/fa-brands-400.woff2',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/icon.svg'
+  './icons/icon.svg',
+  './icons/logo.svg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -29,39 +35,52 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
-  if (url.origin === location.origin) {
-    // Never serve stale cached responses for Admin, Login, Logout, or API routes
-    if (url.pathname.includes('/api/') || url.pathname.endsWith('admin.php') || url.pathname.endsWith('login.php') || url.pathname.endsWith('logout.php')) {
-      event.respondWith(fetch(event.request));
-      return;
-    }
+  if (url.origin !== location.origin) return;
 
-    // Network-First for index.php so updated session/data loads fresh, with offline fallback
-    if (url.pathname.endsWith('.php') || url.pathname.endsWith('/')) {
-      event.respondWith(
-        fetch(event.request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const clone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return networkResponse;
-        }).catch(() => caches.match(event.request))
-      );
-      return;
-    }
-
-    // Stale-While-Revalidate for static assets
-    event.respondWith(
-      caches.match(event.request).then((cached) => {
-        const net = fetch(event.request).then((res) => {
-          if (res && res.status === 200) {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return res;
-        }).catch(() => cached);
-        return cached || net;
-      })
-    );
+  // Never cache Admin, Login, Logout, User Management or Backup Tools
+  if (
+    url.pathname.endsWith('admin.php') ||
+    url.pathname.endsWith('login.php') ||
+    url.pathname.endsWith('logout.php') ||
+    url.pathname.includes('/api/users.php') ||
+    url.pathname.includes('/api/admin_tools.php')
+  ) {
+    event.respondWith(fetch(event.request));
+    return;
   }
+
+  // Network-First with Offline Cache Fallback for API, Shell, Styles & Scripts
+  if (
+    url.pathname.includes('/api/buses.php') ||
+    url.pathname.includes('/api/fares.php') ||
+    url.pathname.endsWith('index.php') ||
+    url.pathname.endsWith('/') ||
+    url.pathname.endsWith('.css') ||
+    url.pathname.endsWith('.js')
+  ) {
+    event.respondWith(
+      fetch(event.request).then((networkResponse) => {
+        if (networkResponse && networkResponse.status === 200) {
+          const clone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return networkResponse;
+      }).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Cache-First / Stale-While-Revalidate for Static Assets (CSS, JS, Fonts, Icons)
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      const net = fetch(event.request).then((res) => {
+        if (res && res.status === 200) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return res;
+      }).catch(() => cached);
+      return cached || net;
+    })
+  );
 });

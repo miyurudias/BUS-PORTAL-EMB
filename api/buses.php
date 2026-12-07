@@ -2,6 +2,7 @@
 // Bus Schedules REST API (Public Read/Search/Pagination, Authenticated Staff CRUD)
 
 require_once dirname(__DIR__) . '/includes/auth.php';
+require_once dirname(__DIR__) . '/includes/time_search.php';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $pdo = getDb();
@@ -63,24 +64,9 @@ function buildBusWhereClause(array $filters, array &$params): string
 
     $search = trim((string)($filters['search'] ?? ''));
     if ($search !== '') {
-        $like = '%' . $search . '%';
-        $clauses[] = "(
-            time LIKE :q1 OR
-            route LIKE :q2 OR
-            route_name LIKE :q3 OR
-            origin LIKE :q4 OR
-            destination LIKE :q5 OR
-            bus_name LIKE :q6 OR
-            bus_number LIKE :q7 OR
-            operator LIKE :q8 OR
-            service_type LIKE :q9 OR
-            via LIKE :q10 OR
-            notes LIKE :q11 OR
-            booking_phone LIKE :q12 OR
-            search_en LIKE :q13
-        )";
-        for ($i = 1; $i <= 13; $i++) {
-            $params[':q' . $i] = $like;
+        $searchClause = buildSmartBusSearchClause($search, $params);
+        if ($searchClause !== '') {
+            $clauses[] = $searchClause;
         }
     }
 
@@ -165,18 +151,45 @@ function getBusDashboardSummary(PDO $pdo): array
 
     $nextBus = null;
     $isTomorrow = false;
+    $mainCategories = ['route03', 'route122', 'expressway', 'route69'];
+    $upcomingByRoute = [];
+    $firstFallbackByRoute = [];
+
     if (count($depRows) > 0) {
         foreach ($depRows as $r) {
             $parts = explode(':', trim((string)$r['time']));
             $mins = ((int)($parts[0] ?? 0)) * 60 + (int)($parts[1] ?? 0);
-            if ($mins > $nowMinutes) {
+            $cat = $r['category'] ?? '';
+
+            if (in_array($cat, $mainCategories, true)) {
+                if (!isset($firstFallbackByRoute[$cat])) {
+                    $firstFallbackByRoute[$cat] = $r;
+                }
+                if ($mins > $nowMinutes && !isset($upcomingByRoute[$cat])) {
+                    $upcomingByRoute[$cat] = [
+                        'bus' => formatBusRow($r),
+                        'isTomorrow' => false,
+                    ];
+                }
+            }
+
+            if ($mins > $nowMinutes && $nextBus === null) {
                 $nextBus = formatBusRow($r);
-                break;
             }
         }
+
         if ($nextBus === null) {
             $nextBus = formatBusRow($depRows[0]);
             $isTomorrow = true;
+        }
+
+        foreach ($mainCategories as $cat) {
+            if (!isset($upcomingByRoute[$cat]) && isset($firstFallbackByRoute[$cat])) {
+                $upcomingByRoute[$cat] = [
+                    'bus' => formatBusRow($firstFallbackByRoute[$cat]),
+                    'isTomorrow' => true,
+                ];
+            }
         }
     }
 
@@ -204,6 +217,7 @@ function getBusDashboardSummary(PDO $pdo): array
             'bus' => $nextBus,
             'isTomorrow' => $isTomorrow,
         ] : null,
+        'upcomingByRoute' => $upcomingByRoute,
     ];
 }
 
@@ -241,6 +255,7 @@ if ($method === 'GET') {
             'stats' => $summary['stats'],
             'tabCounts' => $summary['tabCounts'],
             'nextBus' => $summary['nextBus'],
+            'upcomingByRoute' => $summary['upcomingByRoute'],
         ]);
     }
 
@@ -257,6 +272,7 @@ if ($method === 'GET') {
         'stats' => $summary['stats'],
         'tabCounts' => $summary['tabCounts'],
         'nextBus' => $summary['nextBus'],
+        'upcomingByRoute' => $summary['upcomingByRoute'],
     ]);
 }
 

@@ -6,7 +6,7 @@ date_default_timezone_set('Asia/Colombo');
 define('APP_ROOT', dirname(__DIR__));
 define('DB_DIR', APP_ROOT . DIRECTORY_SEPARATOR . 'database');
 define('DB_PATH', DB_DIR . DIRECTORY_SEPARATOR . 'bus_portal.sqlite');
-define('APP_NAME', 'ඇඹිලිපිටිය බස් සේවා ද්වාරය | Embilipitiya Bus Portal');
+define('APP_NAME', 'EMB BUSES | ඇඹිලිපිටිය බස් සේවා ද්වාරය');
 
 /**
  * Send a JSON response and terminate execution.

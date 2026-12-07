@@ -122,8 +122,8 @@ function translateToEnglishSearch(?string $text): string
         "රෝහල" => "Hospital",
         "කුඹුගොඩආර" => "Kumbugodaara",
         "නවනගරය" => "New Town",
-        "පරණ පාර" => "Old Road",
-        "අලුත් පාර" => "New Road",
+        "පරණ පාර" => "Low-Level Road",
+        "අලුත් පාර" => "High-Level Road",
         "අධිවේගී" => "Expressway",
     ];
 
@@ -140,8 +140,8 @@ function translateToEnglishSearch(?string $text): string
         "සුඛෝපභෝගී සේවාව" => "Luxury Service",
         "සාමාන්‍ය සේවා" => "Normal Service",
         "තාවකාලික" => "Temporary",
-        "පරණ පාර ඔස්සේ" => "via Old Road",
-        "අලුත් පාර ඔස්සේ" => "via New Road",
+        "පරණ පාර ඔස්සේ" => "via Low-Level Road",
+        "අලුත් පාර ඔස්සේ" => "via High-Level Road",
         "දක්ෂිණ අධිවේගී මාර්ගය ඔස්සේ" => "via Southern Expressway",
         "අධිවේගී මාර්ගය ඔස්සේ" => "via Southern Expressway",
         "බරවකුඹුක හුවමාරුව ඔස්සේ" => "via Barawakumbuka Interchange",

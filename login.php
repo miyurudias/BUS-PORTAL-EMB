@@ -34,17 +34,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $csrfToken = getCsrfToken();
 ?>
 <!DOCTYPE html>
-<html lang="si" data-theme="dark" data-accent="jade">
+<html lang="si" data-theme="dark" data-accent="purple">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>සේවක පිවිසුම | Staff Login - Embilipitiya Bus Portal</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Sinhala:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <title>සේවක පිවිසුම | Staff Login - EMB BUSES</title>
+  <link rel="stylesheet" href="https://fonts.cdnfonts.com/css/sf-pro-display">
+  <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="styles.css">
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
 </head>
 <body class="auth-body">
   <div class="ambient-glow ambient-1"></div>
@@ -66,7 +64,7 @@ $csrfToken = getCsrfToken();
 
       <div class="auth-brand">
         <div class="brand-icon-box auth-logo">
-          <i class="fas fa-user-shield"></i>
+          <img src="icons/logo.svg" alt="EMB BUSES Logo" class="brand-svg-logo">
         </div>
         <h1 class="auth-title" id="authTitle">කාර්ය මණ්ඩල පිවිසුම</h1>
         <p class="auth-subtitle" id="authSubtitle">බස් කාලසටහන් සහ ගාස්තු යාවත්කාලීන කිරීමේ පාලන පුවරුව</p>
@@ -120,10 +118,9 @@ $csrfToken = getCsrfToken();
   <script>
     (function() {
       const theme = localStorage.getItem('theme') || 'dark';
-      const accent = localStorage.getItem('embilipitiya_accent_color') || 'jade';
       const lang = localStorage.getItem('embilipitiya_lang') || 'si';
       document.documentElement.setAttribute('data-theme', theme);
-      document.documentElement.setAttribute('data-accent', accent);
+      document.documentElement.setAttribute('data-accent', 'purple');
       setAuthLang(lang);
     })();
 

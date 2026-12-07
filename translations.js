@@ -1,9 +1,9 @@
-// Bilingual Translations Dictionary (Sinhala & English) for Embilipitiya Bus Portal
+// Bilingual Translations Dictionary (Sinhala & English) for EMB BUSES
 
 const UI_TRANSLATIONS = {
   si: {
     // Brand & Header
-    appTitle: "ඇඹිලිපිටිය බස් සේවා ද්වාරය",
+    appTitle: "EMB BUSES",
     appSubtitle: "ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ • සජීවී කාලසටහන සහ ගාස්තු",
     clockTitle: "ශ්‍රී ලංකා වේලාව",
     addBusBtn: "නව බස් රථයක් එක්කරන්න",
@@ -29,9 +29,9 @@ const UI_TRANSLATIONS = {
     // Route Comparison
     compTitle: "කොළඹ දක්වා ගමන් මාර්ග සංසන්දනය",
     compTipBadge: "කාලය සහ මුදල් ඉතිරි කර ගැනීමේ උපදෙස්",
-    route03Title: "03 පරණ පාර (Old Road)",
+    route03Title: "03 පරණ පාර (Low-Level Road)",
     route03Badge: "වඩාත් ලාභදායී",
-    route122Title: "122 අලුත් පාර (New Road)",
+    route122Title: "122 අලුත් පාර (High-Level Road)",
     route122Badge: "හයිලෙවල් හරහා",
     expresswayTitle: "දක්ෂිණ අධිවේගී (Expressway)",
     expresswayBadge: "වේගවත්ම",
@@ -42,19 +42,30 @@ const UI_TRANSLATIONS = {
     semiFareLabel: "අර්ධ සුඛෝපභෝගී:",
     makumburaFareLabel: "මාකුඹුර:",
     colomboFareLabel: "කොළඹ:",
-    approxDist03: "~165 km",
+    approxDist03: "165 km",
     approxTime03: "පැය 4 විනාඩි 45",
-    approxDist122: "~175 km",
+    approxDist122: "175 km",
     approxTime122: "පැය 5 විනාඩි 15",
+    approxDistExpressway: "215 km",
     accessExpressway: "බරවකුඹුක හරහා",
     approxTimeExpressway: "පැය 2 විනාඩි 15 - 30",
     noticeText: "<strong>වැදගත් මගී උපදෙස:</strong> සාමාන්‍ය මාර්ගය ඔස්සේ පිටකොටුව දක්වාම ගමන්ගන්නා මගියෙක්ට සහ පිටකොටුවෙන් බස් රථයට ගොඩවෙන මගියෙක්ට <strong>මාර්ග අංක 03 පරණ පාර</strong> ඔස්සේ ධාවනය වන බස් රථයක් තෝරාගැනීමෙන් <strong>කාලයත් (පැය භාගයකට වඩා) මුදලත් (රු. 69.00)</strong> දෙකම ඉතිරි කර ගත හැකි වේ.",
 
-    // Next Bus Widget
+    // Upcoming Main Route Cards & Next Bus Widget
+    upRoute03: "03 පරණ පාර",
+    upRoute122: "122 අලුත් පාර",
+    upEx: "දක්ෂිණ අධිවේගී",
+    upRoute69: "69 කෑගල්ල / මහනුවර",
+    upNextTag: "මීළඟ බස්",
+    noBusScheduled: "බස් රථ නොමැත",
     nextBusLabel: "මීළඟට පිටත්වන බස් රථය (Next Bus Upcoming)",
     nextBusCalculating: "ගණනය කරමින් පවතී...",
     nextBusTomorrow: "(හෙට)",
     nextBusEmpty: "කාලසටහනෙහි බස් රථ නොමැත",
+
+    // Ad Spaces
+    adSpaceTitle: "වෙළඳ දැන්වීම් සඳහා",
+    adSpaceSub: "Ad Space",
 
     // Tabs
     tabAll: "සියල්ල",
@@ -69,7 +80,23 @@ const UI_TRANSLATIONS = {
     tabBooking: "ආසන වෙන්කිරීම්",
 
     // Search and Filters
-    searchPlaceholder: "ගමනාන්තය, බස් අංකය, මාර්ගය, හරහා ගමන් ගන්නා නගර සොයන්න...",
+    searchPlaceholder: "වේලාව (06:45, 2 PM), ගමනාන්තය, මාර්ගය හෝ බස් අංකය සොයන්න...",
+    filtersBtnText: "පෙරහන් (Filters)",
+    filterModalTitle: "සෙවුම් පෙරහන් (Search Filters)",
+    applyFiltersBtn: "යොදන්න (Apply)",
+    quickTimeLabel: "වේලාව අනුව:",
+    chipMorning: "උදේ (Morning)",
+    chipAfternoon: "දවල් (12–4 PM)",
+    chipEvening: "හවස (4–8 PM)",
+    chipNight: "රෑ (Night)",
+    compDetailsBtn: "විස්තර",
+    compHideBtn: "හකුළන්න",
+    mobAll: "සියල්ල",
+    mob03: "03 පරණ",
+    mob122: "122 අලුත්",
+    mobEx: "අධිවේගී",
+    mobFares: "ගාස්තු",
+    mobSearch: "සොයන්න",
     resetFiltersBtn: "පෙරහන් ඉවත් කරන්න",
     filterDirectionLabel: "දිශාව:",
     filterServiceLabel: "සේවා වර්ගය:",
@@ -184,7 +211,7 @@ const UI_TRANSLATIONS = {
 
   en: {
     // Brand & Header
-    appTitle: "Embilipitiya Bus Portal",
+    appTitle: "EMB BUSES",
     appSubtitle: "Embilipitiya Central Bus Station • Live Timetable & Fare Hub",
     clockTitle: "Sri Lanka Time (SLT)",
     addBusBtn: "Add New Bus",
@@ -203,16 +230,16 @@ const UI_TRANSLATIONS = {
     // Dashboard Metrics
     statTotalBuses: "Total Scheduled Trips",
     statExpressway: "Expressway Departures",
-    statRoute03: "Route 03 (Old Road)",
-    statRoute122: "Route 122 (New Road)",
+    statRoute03: "Route 03 (Low-Level Road)",
+    statRoute122: "Route 122 (High-Level Road)",
     statLongDistance: "Long Distance Services",
 
     // Route Comparison
     compTitle: "Colombo Route Comparison",
     compTipBadge: "Time & Money Saving Advice",
-    route03Title: "03 Old Road",
+    route03Title: "03 Low-Level Road",
     route03Badge: "Most Economical",
-    route122Title: "122 New Road",
+    route122Title: "122 High-Level Road",
     route122Badge: "Via High-Level",
     expresswayTitle: "Southern Expressway",
     expresswayBadge: "Fastest",
@@ -223,24 +250,35 @@ const UI_TRANSLATIONS = {
     semiFareLabel: "Semi-Luxury:",
     makumburaFareLabel: "Makumbura:",
     colomboFareLabel: "Colombo:",
-    approxDist03: "~165 km",
+    approxDist03: "165 km",
     approxTime03: "4 hrs 45 mins",
-    approxDist122: "~175 km",
+    approxDist122: "175 km",
     approxTime122: "5 hrs 15 mins",
+    approxDistExpressway: "215 km",
     accessExpressway: "Via Barawakumbuka",
     approxTimeExpressway: "2 hrs 15 - 30 mins",
-    noticeText: "<strong>Important Passenger Advice:</strong> For passengers traveling all the way to/from Pettah via normal routes, selecting <strong>Route 03 (Old Road)</strong> saves both <strong>time (over 30 minutes) and money (Rs. 69.00)</strong> compared to Route 122.",
+    noticeText: "<strong>Important Passenger Advice:</strong> For passengers traveling all the way to/from Pettah via normal routes, selecting <strong>Route 03 (Low-Level Road)</strong> saves both <strong>time (over 30 minutes) and money (Rs. 69.00)</strong> compared to Route 122.",
 
-    // Next Bus Widget
+    // Upcoming Main Route Cards & Next Bus Widget
+    upRoute03: "03 Low-Level Road",
+    upRoute122: "122 High-Level Road",
+    upEx: "Expressway",
+    upRoute69: "69 Kandy / North",
+    upNextTag: "Next Bus",
+    noBusScheduled: "No bus scheduled",
     nextBusLabel: "Next Bus Upcoming",
     nextBusCalculating: "Calculating...",
     nextBusTomorrow: "(Tomorrow)",
     nextBusEmpty: "No upcoming buses scheduled",
 
+    // Ad Spaces
+    adSpaceTitle: "Advertisement",
+    adSpaceSub: "Reserved Ad Slot",
+
     // Tabs
     tabAll: "All Buses",
-    tabRoute03: "03 Old Road",
-    tabRoute122: "122 New Road",
+    tabRoute03: "03 Low-Level Road",
+    tabRoute122: "122 High-Level Road",
     tabExpressway: "Expressway",
     tabRoute69: "69 Kandy/Kegalle/North",
     tabSouthern: "Southern Province",
@@ -250,7 +288,23 @@ const UI_TRANSLATIONS = {
     tabBooking: "Seat Booking",
 
     // Search and Filters
-    searchPlaceholder: "Search destination, bus number, route, via towns...",
+    searchPlaceholder: "Search by time (06:45, 2 PM), destination, route or bus no...",
+    filtersBtnText: "Filters",
+    filterModalTitle: "Search Filters",
+    applyFiltersBtn: "Apply Filters",
+    quickTimeLabel: "By Time:",
+    chipMorning: "Morning",
+    chipAfternoon: "12–4 PM",
+    chipEvening: "4–8 PM",
+    chipNight: "Night",
+    compDetailsBtn: "Compare",
+    compHideBtn: "Hide",
+    mobAll: "All",
+    mob03: "03 Low-Lvl",
+    mob122: "122 High-Lvl",
+    mobEx: "Express",
+    mobFares: "Fares",
+    mobSearch: "Search",
     resetFiltersBtn: "Reset Filters",
     filterDirectionLabel: "Direction:",
     filterServiceLabel: "Service Type:",
@@ -509,8 +563,10 @@ function translateDynamicText(text, lang) {
     [/සුඛෝපභෝගී සේවාව/g, "Luxury Service"],
     [/සාමාන්‍ය සේවා/g, "Normal Service"],
     [/තාවකාලික/g, "Temporary"],
-    [/පරණ පාර ඔස්සේ/g, "via Old Road"],
-    [/අලුත් පාර ඔස්සේ/g, "via New Road"],
+    [/පරණ පාර ඔස්සේ/g, "via Low-Level Road"],
+    [/අලුත් පාර ඔස්සේ/g, "via High-Level Road"],
+    [/පරණ පාර/g, "Low-Level Road"],
+    [/අලුත් පාර/g, "High-Level Road"],
     [/අධිවේගී මාර්ගය ඔස්සේ/g, "via Southern Expressway"],
     [/දක්ෂිණ අධිවේගී මාර්ගය ඔස්සේ/g, "via Southern Expressway"],
     [/බරවකුඹුක හුවමාරුව ඔස්සේ/g, "via Barawakumbuka Interchange"],

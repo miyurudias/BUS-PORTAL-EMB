@@ -2,8 +2,8 @@
 
 const admState = {
   lang: localStorage.getItem('embilipitiya_lang') || 'si',
-  theme: localStorage.getItem('theme') || 'dark',
-  accent: localStorage.getItem('embilipitiya_accent_color') || 'jade',
+  theme: localStorage.getItem('theme') === 'light' ? 'light' : 'dark',
+  accent: 'purple',
   activeTab: 'buses',
 
   busSearch: '',
@@ -19,7 +19,11 @@ const admState = {
   fareRoute: 'all',
   farePage: 1,
   farePerPage: 15,
-  fareItems: []
+  fareItems: [],
+
+  sessionChanges: [],
+  fbLoadedItems: [],
+  fbSingleEntry: null
 };
 
 let admBusSearchTimer = null;
@@ -28,10 +32,12 @@ let admFareSearchTimer = null;
 document.addEventListener('DOMContentLoaded', () => {
   applyTheme(admState.theme);
   applyAccentColor(admState.accent);
+  loadSessionChanges();
   setAdminLanguage(admState.lang, false);
   setupAdminListeners();
   loadAdminBuses();
   loadAdminFares();
+  initDesktopSinglishKeyboard();
   if (window.ADMIN_BOOT?.user?.role === 'admin') {
     loadAdminUsers();
   }
@@ -86,28 +92,10 @@ window.toggleTheme = function() {
   applyTheme(admState.theme === 'dark' ? 'light' : 'dark');
 };
 
-function applyAccentColor(accent) {
-  admState.accent = accent;
-  document.documentElement.setAttribute('data-accent', accent);
-  localStorage.setItem('embilipitiya_accent_color', accent);
-  document.querySelectorAll('.color-option-item').forEach(item => {
-    item.classList.toggle('active', item.getAttribute('data-color') === accent);
-  });
+function applyAccentColor() {
+  admState.accent = 'purple';
+  document.documentElement.setAttribute('data-accent', 'purple');
 }
-
-window.setAccentColor = function(color) {
-  applyAccentColor(color);
-  toggleColorPicker(false);
-  showToast(`Theme colour set to ${color.toUpperCase()}`, 'info');
-};
-
-window.toggleColorPicker = function(arg) {
-  if (arg && arg.stopPropagation) arg.stopPropagation();
-  const menu = document.getElementById('colorPickerMenu');
-  if (!menu) return;
-  if (typeof arg === 'boolean') menu.classList.toggle('active', arg);
-  else menu.classList.toggle('active');
-};
 
 window.setAdminLanguage = function(lang, notify = true) {
   admState.lang = lang;
@@ -136,11 +124,23 @@ window.setAdminLanguage = function(lang, notify = true) {
     admAddBusBtnText: isEn ? 'Add New Bus' : 'නව බස් රථයක් එක්කරන්න',
     admAddFareBtnText: isEn ? 'Add Fare Stage' : 'නව ගාස්තුවක් එක්කරන්න',
     admFaresTitleText: isEn ? '2026 Bus Fares Editor' : '2026 බස් ගාස්තු සංස්කරණය',
+    chgUserTitle: isEn ? 'Change My Username' : 'පරිශීලක නාමය වෙනස් කිරීම (Change Username)',
+    btnSaveUsernameText: isEn ? 'Update Username' : 'Update Username',
     chgPwdTitle: isEn ? 'Change My Password' : 'මගේ මුරපදය වෙනස් කිරීම',
     empMgmtTitle: isEn ? 'Staff Accounts' : 'සේවක ගිණුම් කළමනාකරණය',
     toolExportTitle: isEn ? 'SQLite Backup (JSON Export)' : 'SQLite දත්ත Backup (JSON Export)',
     toolImportTitle: isEn ? 'Restore from JSON File' : 'දත්ත ගොනුවක් ආයාත කිරීම (JSON Import)',
-    toolResetTitle: isEn ? 'Reset Factory Defaults' : 'මුල් නිල දත්ත වලට යළි සකසන්න (Factory Reset)'
+    toolResetTitle: isEn ? 'Reset Factory Defaults' : 'මුල් නිල දත්ත වලට යළි සකසන්න (Factory Reset)',
+    admFbCaptionBtnText: isEn ? 'FB Post Caption' : 'FB Post Caption',
+    fbModalTitleText: isEn ? 'Facebook Post Caption Summary' : 'Facebook Post Caption සාරාංශය',
+    fbSourceLabel: isEn ? 'Schedules to Include (Source):' : 'ඇතුළත් කළ යුතු කාලසටහන් (Source):',
+    fbLangLabel: isEn ? 'Caption Language:' : 'Caption භාෂාව (Post Language):',
+    fbNoteLabel: isEn ? 'Announcement / Custom Note (Optional):' : 'විශේෂ නිවේදනය / සටහන (Optional):',
+    fbOptViaText: isEn ? 'Via Route Towns' : 'හරහා (Via Route)',
+    fbOptDetailsText: isEn ? 'Bus Name / Plate' : 'බස් නම / අංකය',
+    fbOptBookingText: isEn ? 'Booking Phone / Link' : 'දුරකථන / ආසන වෙන්කිරීම්',
+    fbCopyBtnText: isEn ? 'Copy Caption' : 'Copy Caption',
+    fbClearBtnText: isEn ? 'Clear Changes' : 'වෙනස්කම් ඉවත් කරන්න'
   };
   for (const [id, text] of Object.entries(map)) {
     const el = document.getElementById(id);
@@ -240,6 +240,9 @@ function renderAdminBusTable(pagination) {
           <div>${escapeHtml(b.updatedBy || 'system')}</div>
         </td>
         <td style="text-align:right; white-space:nowrap;">
+          <button class="glass-btn glass-btn-sm fb-row-btn" onclick="openFbCaptionModal('single', ${b.id})" title="FB Post Caption Summary">
+            <i class="fab fa-facebook-f"></i>
+          </button>
           <button class="glass-btn glass-btn-sm" onclick="openBusModal(${b.id})" title="Edit">
             <i class="fas fa-pen"></i>
           </button>
@@ -299,8 +302,12 @@ window.closeBusModal = function() {
 async function handleBusSubmit(e) {
   e.preventDefault();
   const idVal = document.getElementById('formBusId').value;
+  const parsedId = idVal ? parseInt(idVal, 10) : null;
+  const existingBus = parsedId ? admState.busItems.find(b => b.id === parsedId) : null;
+  const prevTime = existingBus ? (existingBus.time || null) : null;
+
   const payload = {
-    id: idVal ? parseInt(idVal, 10) : null,
+    id: parsedId,
     time: document.getElementById('formTime').value.trim(),
     route: document.getElementById('formRoute').value.trim(),
     routeName: document.getElementById('formRouteName').value.trim(),
@@ -326,6 +333,9 @@ async function handleBusSubmit(e) {
     });
     const data = await res.json();
     if (!data.success) throw new Error(data.error || 'Failed to save bus');
+    if (data.bus) {
+      recordSessionChange(parsedId ? 'updated' : 'added', data.bus, prevTime);
+    }
     closeBusModal();
     showToast(data.message || 'Saved successfully', 'success');
     loadAdminBuses();
@@ -346,6 +356,9 @@ window.deleteBusRecord = async function(id) {
     });
     const data = await res.json();
     if (!data.success) throw new Error(data.error || 'Failed to delete bus');
+    if (bus) {
+      recordSessionChange('cancelled', bus, bus.time || null);
+    }
     showToast(data.message || 'Deleted', 'info');
     loadAdminBuses();
   } catch (err) {
@@ -547,6 +560,40 @@ function handleAdminImport(e) {
 // ==========================================================================
 // USER & PASSWORD MANAGEMENT
 // ==========================================================================
+async function handleUsernameChange(e) {
+  e.preventDefault();
+  const newUsername = document.getElementById('newUsernameInput').value.trim();
+  const currentPassword = document.getElementById('usernameCurPwd').value;
+
+  try {
+    const res = await fetch('api/users.php', {
+      method: 'POST',
+      headers: csrfHeaders(),
+      body: JSON.stringify({
+        action: 'change_username',
+        newUsername,
+        currentPassword
+      })
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || 'Failed to update username');
+
+    window.ADMIN_BOOT.user.username = data.username;
+    const hdrEl = document.getElementById('headerUsernameText');
+    if (hdrEl) hdrEl.textContent = data.username;
+    document.getElementById('usernameCurPwd').value = '';
+
+    showToast(data.message, 'success');
+    if (window.ADMIN_BOOT?.user?.role === 'admin') {
+      loadAdminUsers();
+    }
+    loadAdminBuses();
+    loadAdminFares();
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
+
 async function handlePasswordChange(e) {
   e.preventDefault();
   const currentPassword = document.getElementById('curPwd').value;
@@ -595,6 +642,9 @@ async function loadAdminUsers() {
           <td><span class="badge ${u.isActive ? 'badge-expressway' : 'badge-sltb'}">${u.isActive ? 'Active' : 'Disabled'}</span></td>
           <td style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(u.lastLogin)}</td>
           <td style="text-align:right; white-space:nowrap;">
+            <button class="glass-btn glass-btn-sm" onclick="openEditUserModal(${u.id}, '${escapeHtml(u.username)}', '${escapeHtml(u.fullName)}')" title="Change Username / Name">
+              <i class="fas fa-user-edit"></i>
+            </button>
             <button class="glass-btn glass-btn-sm" onclick="resetStaffPassword(${u.id}, '${escapeHtml(u.username)}')" title="Reset Password">
               <i class="fas fa-key"></i>
             </button>
@@ -623,6 +673,56 @@ window.openUserModal = function() {
 window.closeUserModal = function() {
   document.getElementById('userModal')?.classList.remove('active');
 };
+
+window.openEditUserModal = function(id, username, fullName) {
+  document.getElementById('editUserId').value = id;
+  document.getElementById('editUUsername').value = username;
+  document.getElementById('editUFullName').value = fullName;
+  document.getElementById('editUserModal')?.classList.add('active');
+};
+
+window.closeEditUserModal = function() {
+  document.getElementById('editUserModal')?.classList.remove('active');
+};
+
+async function handleUpdateUser(e) {
+  e.preventDefault();
+  const payload = {
+    action: 'update_user',
+    id: parseInt(document.getElementById('editUserId').value, 10),
+    username: document.getElementById('editUUsername').value.trim(),
+    fullName: document.getElementById('editUFullName').value.trim()
+  };
+
+  try {
+    const res = await fetch('api/users.php', {
+      method: 'POST',
+      headers: csrfHeaders(),
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || 'Error updating user');
+
+    if (data.user && data.user.id === window.ADMIN_BOOT.user.id) {
+      window.ADMIN_BOOT.user.username = data.user.username;
+      window.ADMIN_BOOT.user.fullName = data.user.fullName;
+      const hdrUser = document.getElementById('headerUsernameText');
+      if (hdrUser) hdrUser.textContent = data.user.username;
+      const newUInput = document.getElementById('newUsernameInput');
+      if (newUInput) newUInput.value = data.user.username;
+      const hdrStrong = document.querySelector('#headerStaffPill strong');
+      if (hdrStrong) hdrStrong.textContent = data.user.fullName;
+    }
+
+    closeEditUserModal();
+    showToast(data.message, 'success');
+    loadAdminUsers();
+    loadAdminBuses();
+    loadAdminFares();
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+}
 
 async function handleCreateUser(e) {
   e.preventDefault();
@@ -799,8 +899,10 @@ function setupAdminListeners() {
 
   document.getElementById('busForm')?.addEventListener('submit', handleBusSubmit);
   document.getElementById('fareForm')?.addEventListener('submit', handleFareSubmit);
+  document.getElementById('changeUsernameForm')?.addEventListener('submit', handleUsernameChange);
   document.getElementById('changePasswordForm')?.addEventListener('submit', handlePasswordChange);
   document.getElementById('userForm')?.addEventListener('submit', handleCreateUser);
+  document.getElementById('editUserForm')?.addEventListener('submit', handleUpdateUser);
   document.getElementById('admImportFile')?.addEventListener('change', handleAdminImport);
 
   document.getElementById('busModal')?.addEventListener('click', (e) => {
@@ -812,11 +914,438 @@ function setupAdminListeners() {
   document.getElementById('userModal')?.addEventListener('click', (e) => {
     if (e.target.id === 'userModal') closeUserModal();
   });
+  document.getElementById('editUserModal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'editUserModal') closeEditUserModal();
+  });
+  document.getElementById('fbCaptionModal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'fbCaptionModal') closeFbCaptionModal();
+  });
+}
 
-  document.addEventListener('click', (e) => {
-    const dropdown = document.querySelector('.color-picker-dropdown');
-    if (dropdown && !dropdown.contains(e.target)) {
-      toggleColorPicker(false);
+// ==========================================================================
+// FACEBOOK POST CAPTION SUMMARY GENERATOR
+// ==========================================================================
+const FB_SESSION_STORAGE_KEY = 'emb_fb_session_changes';
+
+function loadSessionChanges() {
+  try {
+    const raw = sessionStorage.getItem(FB_SESSION_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    admState.sessionChanges = Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    admState.sessionChanges = [];
+  }
+  updateSessionChangeBadge();
+}
+
+function saveSessionChanges() {
+  try {
+    sessionStorage.setItem(FB_SESSION_STORAGE_KEY, JSON.stringify(admState.sessionChanges));
+  } catch (e) {
+    // Ignore storage quota errors
+  }
+  updateSessionChangeBadge();
+}
+
+function updateSessionChangeBadge() {
+  const count = admState.sessionChanges.length;
+  const badge = document.getElementById('fbSessionChangeCount');
+  if (badge) {
+    badge.textContent = String(count);
+    badge.style.display = count > 0 ? 'inline-flex' : 'none';
+  }
+  const clearBtn = document.getElementById('fbClearSessionBtn');
+  if (clearBtn) {
+    clearBtn.style.display = count > 0 ? 'inline-flex' : 'none';
+  }
+}
+
+function recordSessionChange(action, bus, previousTime = null) {
+  if (!bus || !bus.id) return;
+  const existingIdx = admState.sessionChanges.findIndex(item => item.bus && item.bus.id === bus.id);
+  let preservedPrevTime = previousTime;
+
+  if (existingIdx !== -1) {
+    const prevEntry = admState.sessionChanges[existingIdx];
+    if (prevEntry.previousTime) {
+      preservedPrevTime = prevEntry.previousTime;
     }
+    admState.sessionChanges.splice(existingIdx, 1);
+  }
+
+  admState.sessionChanges.unshift({
+    action,
+    bus,
+    previousTime: preservedPrevTime,
+    recordedAt: getColomboDateStr()
+  });
+  saveSessionChanges();
+}
+
+function getColomboDateStr() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Colombo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+  } catch (e) {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+window.clearFbSessionChanges = function() {
+  admState.sessionChanges = [];
+  saveSessionChanges();
+  if (document.getElementById('fbSourceSelect')?.value === 'session') {
+    loadAndBuildFbCaption();
+  }
+  showToast('Session change log cleared', 'info');
+};
+
+window.openFbCaptionModal = function(mode = 'auto', busId = null) {
+  const modal = document.getElementById('fbCaptionModal');
+  const sourceSel = document.getElementById('fbSourceSelect');
+  const singleOpt = document.getElementById('fbSingleOption');
+  const langSel = document.getElementById('fbLangSelect');
+  if (!modal || !sourceSel) return;
+
+  if (langSel) {
+    langSel.value = admState.lang === 'en' ? 'en' : 'si';
+  }
+
+  if (mode === 'single' && busId !== null) {
+    const bus = admState.busItems.find(b => b.id === busId);
+    if (!bus) return;
+    const sessMatch = admState.sessionChanges.find(item => item.bus && item.bus.id === busId);
+    admState.fbSingleEntry = {
+      action: sessMatch ? sessMatch.action : 'updated',
+      bus,
+      previousTime: sessMatch ? sessMatch.previousTime : null
+    };
+    if (singleOpt) {
+      singleOpt.style.display = 'block';
+      singleOpt.textContent = `${bus.time} - ${translateDynamicText(bus.destination, admState.lang)}`;
+    }
+    sourceSel.value = 'single';
+  } else {
+    admState.fbSingleEntry = null;
+    if (singleOpt) singleOpt.style.display = 'none';
+    if (mode === 'auto') {
+      sourceSel.value = admState.sessionChanges.length > 0 ? 'session' : 'recent';
+    } else {
+      sourceSel.value = mode;
+    }
+  }
+
+  updateSessionChangeBadge();
+  modal.classList.add('active');
+  loadAndBuildFbCaption();
+};
+
+window.closeFbCaptionModal = function() {
+  document.getElementById('fbCaptionModal')?.classList.remove('active');
+};
+
+window.loadAndBuildFbCaption = async function() {
+  const source = document.getElementById('fbSourceSelect')?.value || 'recent';
+  const textarea = document.getElementById('fbCaptionTextarea');
+  if (textarea) {
+    textarea.value = 'Generating Facebook caption summary...';
+  }
+
+  if (source === 'single' && admState.fbSingleEntry) {
+    admState.fbLoadedItems = [admState.fbSingleEntry];
+    buildFbCaption();
+    return;
+  }
+
+  if (source === 'session') {
+    admState.fbLoadedItems = admState.sessionChanges.slice();
+    buildFbCaption();
+    return;
+  }
+
+  try {
+    const params = new URLSearchParams({
+      mode: 'grid',
+      limit: source === 'filtered' ? '100' : (source === 'today' ? '100' : '15')
+    });
+
+    if (source === 'filtered') {
+      params.set('tab', admState.busCategory);
+      params.set('direction', admState.busDirection);
+      params.set('service', admState.busService);
+      params.set('search', admState.busSearch.trim());
+      params.set('sort', admState.busSort);
+    } else {
+      params.set('tab', 'all');
+      params.set('sort', 'recent');
+    }
+
+    const res = await fetch(`api/buses.php?${params.toString()}`, { cache: 'no-store' });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || 'Failed to load buses for caption');
+
+    let items = data.items || [];
+    if (source === 'today') {
+      const todayStr = getColomboDateStr();
+      items = items.filter(b => String(b.updatedAt || '').startsWith(todayStr));
+    } else if (source === 'recent') {
+      const userEdited = items.filter(b => b.updatedBy && b.updatedBy !== 'system');
+      items = userEdited.length > 0 ? userEdited : items.slice(0, 10);
+    }
+
+    const sessionMap = new Map(
+      admState.sessionChanges.filter(s => s.bus).map(s => [s.bus.id, s])
+    );
+
+    admState.fbLoadedItems = items.map(bus => {
+      const match = sessionMap.get(bus.id);
+      return {
+        action: match ? match.action : 'schedule',
+        bus,
+        previousTime: match ? match.previousTime : null
+      };
+    });
+
+    buildFbCaption();
+  } catch (err) {
+    showToast(err.message, 'danger');
+    if (textarea) textarea.value = '';
+    updateFbCharCount();
+  }
+};
+
+function formatBusCaptionEntry(entry, lang, opts) {
+  const { bus, action, previousTime } = entry;
+  const destSi = translateDynamicText(bus.destination || '', 'si');
+  const destEn = translateDynamicText(bus.destination || '', 'en');
+  const destLabel = lang === 'si' ? destSi : (lang === 'en' ? destEn : (destSi === destEn ? destSi : `${destSi} / ${destEn}`));
+
+  const srvSi = translateDynamicText(bus.serviceType || '', 'si');
+  const srvEn = bus.serviceType || '';
+  const srvLabel = lang === 'si' ? srvSi : (lang === 'en' ? srvEn : `${srvSi} (${srvEn})`);
+
+  let timeStr = bus.time || '--:--';
+  if (action === 'cancelled') {
+    timeStr = lang === 'en' ? `❌ CANCELLED (${bus.time})` : `❌ අවලංගුයි (${bus.time})`;
+  } else if (previousTime && previousTime !== bus.time) {
+    timeStr = `🕒 ${previousTime} ➝ ${bus.time}`;
+  } else {
+    timeStr = `🕒 ${bus.time}`;
+  }
+
+  const tagPrefix = action === 'added'
+    ? (lang === 'en' ? '[NEW] ' : (lang === 'si' ? '[නව වාරය] ' : '[NEW / නව] '))
+    : (action === 'updated' && (!previousTime || previousTime === bus.time)
+      ? (lang === 'en' ? '[UPDATED] ' : (lang === 'si' ? '[යාවත්කාලීන] ' : '[UPDATED] '))
+      : '');
+
+  const routeTxt = bus.route ? (lang === 'en' ? `Route ${bus.route}` : `මාර්ග අංක ${bus.route}`) : '';
+  const lines = [`• ${tagPrefix}${timeStr} | ${routeTxt ? `${routeTxt} - ` : ''}${destLabel}`];
+
+  if (opts.showDetails) {
+    const details = [srvLabel, bus.operator, bus.busName, bus.busNumber].filter(Boolean).join(' • ');
+    if (details) {
+      lines.push(`   🚌 ${details}`);
+    }
+  }
+
+  if (opts.showVia && bus.via) {
+    const viaSi = translateDynamicText(bus.via, 'si');
+    const viaEn = translateDynamicText(bus.via, 'en');
+    const viaLabel = lang === 'si' ? viaSi : (lang === 'en' ? viaEn : viaSi);
+    lines.push(`   📍 ${lang === 'en' ? 'Via' : 'හරහා'}: ${viaLabel}`);
+  }
+
+  if (opts.showBooking) {
+    const contactParts = [];
+    if (bus.bookingPhone) contactParts.push(`📞 ${bus.bookingPhone}`);
+    if (bus.bookingLink) contactParts.push(`🔗 ${bus.bookingLink}`);
+    if (contactParts.length > 0) {
+      lines.push(`   ${contactParts.join(' | ')}`);
+    }
+    if (bus.notes) {
+      lines.push(`   ℹ️ ${bus.notes}`);
+    }
+  }
+
+  return lines.join('\n');
+}
+
+window.buildFbCaption = function() {
+  const textarea = document.getElementById('fbCaptionTextarea');
+  if (!textarea) return;
+
+  const lang = document.getElementById('fbLangSelect')?.value || 'si';
+  const customNote = (document.getElementById('fbCustomNote')?.value || '').trim();
+  const opts = {
+    showVia: Boolean(document.getElementById('fbOptShowVia')?.checked),
+    showDetails: Boolean(document.getElementById('fbOptShowDetails')?.checked),
+    showBooking: Boolean(document.getElementById('fbOptShowBooking')?.checked)
+  };
+
+  const entries = admState.fbLoadedItems || [];
+  if (entries.length === 0) {
+    textarea.value = lang === 'en'
+      ? 'No matching or updated bus schedules found for this selection. Try editing a bus or choosing "Recent 15 Updates" / "Current Filtered View".'
+      : 'මෙම තේරීම සඳහා යාවත්කාලීන කළ බස් කාලසටහන් හමු නොවීය. කරුණාකර බස් වේලාවක් සංස්කරණය කරන්න හෝ "Recent 15 Updates" / "Current Filtered View" තෝරන්න.';
+    updateFbCharCount();
+    return;
+  }
+
+  const todayDate = getColomboDateStr();
+  const departures = entries.filter(e => e.bus?.direction === 'from_embilipitiya');
+  const arrivals = entries.filter(e => e.bus?.direction === 'to_embilipitiya');
+
+  const out = [];
+  if (lang === 'si') {
+    out.push('🚌 EMB BUSES | ඇඹිලිපිටිය බස් කාලසටහන් යාවත්කාලීන කිරීම');
+    out.push(`📅 දිනය: ${todayDate}`);
+  } else if (lang === 'en') {
+    out.push('🚌 EMB BUSES | Embilipitiya Bus Timetable Update');
+    out.push(`📅 Date: ${todayDate}`);
+  } else {
+    out.push('🚌 EMB BUSES | ඇඹිලිපිටිය බස් කාලසටහන් යාවත්කාලීන කිරීම (Timetable Update)');
+    out.push(`📅 දිනය / Date: ${todayDate}`);
+  }
+
+  if (customNote) {
+    out.push(`📢 ${customNote}`);
+  }
+  out.push('');
+
+  if (departures.length > 0) {
+    const depHdr = lang === 'si'
+      ? '🔴 ඇඹිලිපිටියෙන් පිටත්වීම්:'
+      : (lang === 'en' ? '🔴 Departures from Embilipitiya:' : '🔴 ඇඹිලිපිටියෙන් පිටත්වීම් (From Embilipitiya):');
+    out.push(depHdr);
+    departures.forEach(entry => out.push(formatBusCaptionEntry(entry, lang, opts)));
+    out.push('');
+  }
+
+  if (arrivals.length > 0) {
+    const arrHdr = lang === 'si'
+      ? '🟢 ඇඹිලිපිටිය දෙසට / පැමිණීම්:'
+      : (lang === 'en' ? '🟢 Towards Embilipitiya (Returns):' : '🟢 ඇඹිලිපිටිය දෙසට (To Embilipitiya):');
+    out.push(arrHdr);
+    arrivals.forEach(entry => out.push(formatBusCaptionEntry(entry, lang, opts)));
+    out.push('');
+  }
+
+  if (lang === 'si') {
+    out.push('✅ සම්පූර්ණ සජීවී කාලසටහන් සහ 2026 බස් ගාස්තු EMB BUSES වෙබ් පද්ධතියෙන් බලන්න.');
+  } else if (lang === 'en') {
+    out.push('✅ View full live schedules and 2026 bus fares anytime on the EMB BUSES portal.');
+  } else {
+    out.push('✅ සජීවී කාලසටහන් සහ 2026 ගාස්තු EMB BUSES වෙබ් පද්ධතියෙන් බලන්න | Check live schedules on EMB BUSES.');
+  }
+  out.push('#EMBBUSES #Embilipitiya #BusTimetable #SriLankaBus');
+
+  textarea.value = out.join('\n').trim();
+  updateFbCharCount();
+};
+
+window.updateFbCharCount = function() {
+  const textarea = document.getElementById('fbCaptionTextarea');
+  const metaEl = document.getElementById('fbCaptionMetaCount');
+  if (!textarea || !metaEl) return;
+  const itemsCount = (admState.fbLoadedItems || []).length;
+  metaEl.textContent = `${itemsCount} bus${itemsCount === 1 ? '' : 'es'} • ${textarea.value.length} chars`;
+};
+
+window.copyFbCaption = async function() {
+  const textarea = document.getElementById('fbCaptionTextarea');
+  if (!textarea || !textarea.value.trim()) {
+    showToast('Nothing to copy', 'warning');
+    return;
+  }
+
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(textarea.value);
+    } else {
+      textarea.focus();
+      textarea.select();
+      document.execCommand('copy');
+    }
+    const msg = admState.lang === 'si'
+      ? 'Facebook Caption එක Copy කරන ලදී! දැන් Post එකට Paste කරන්න.'
+      : 'Facebook caption copied to clipboard!';
+    showToast(msg, 'success');
+  } catch (err) {
+    textarea.focus();
+    textarea.select();
+    try {
+      document.execCommand('copy');
+      showToast('Facebook caption copied!', 'success');
+    } catch (fallbackErr) {
+      showToast('Please press Ctrl+C to copy the text.', 'warning');
+    }
+  }
+};
+
+// ==========================================================================
+// Desktop-Only Singlish-to-Sinhala Floating Toggle (Bottom-Right in Admin)
+// ==========================================================================
+function bindAdmSinglishInputSync(inputEl) {
+  if (!inputEl || inputEl.dataset.singlishSyncBound === '1') return;
+  inputEl.dataset.singlishSyncBound = '1';
+
+  let lastValue = inputEl.value;
+  let syncTimer = null;
+
+  function checkAndNotify() {
+    if (inputEl.value !== lastValue) {
+      lastValue = inputEl.value;
+      inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+
+  inputEl.addEventListener('input', () => {
+    lastValue = inputEl.value;
+  });
+
+  inputEl.addEventListener('keyup', () => {
+    checkAndNotify();
+    const delay = (typeof window.SINHALA_TYPING_DELAY === 'number' ? window.SINHALA_TYPING_DELAY : 500) + 60;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(checkAndNotify, delay);
+  });
+
+  inputEl.addEventListener('blur', checkAndNotify);
+}
+
+function initDesktopSinglishKeyboard() {
+  const isDesktop = () => window.innerWidth > 768;
+  let resizeTimer = null;
+
+  function syncAdminSinglish() {
+    if (!isDesktop()) {
+      if (window.singlishToSinhala && typeof window.singlishToSinhala.disable === 'function' && window.singlishToSinhala.isEnabled()) {
+        window.singlishToSinhala.disable();
+      }
+      return;
+    }
+
+    if (!window.singlishToSinhala && typeof window.SinglishToSinhala === 'function') {
+      window.singlishToSinhala = window.SinglishToSinhala({
+        autoAddToggle: true,
+        togglePosition: 'bottom-right',
+        startEnabled: localStorage.getItem('sinhalaInputEnabled') === 'true'
+      });
+    }
+
+    bindAdmSinglishInputSync(document.getElementById('admBusSearch'));
+    bindAdmSinglishInputSync(document.getElementById('admFareSearch'));
+    bindAdmSinglishInputSync(document.getElementById('fbCustomNote'));
+  }
+
+  syncAdminSinglish();
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(syncAdminSinglish, 150);
   });
 }

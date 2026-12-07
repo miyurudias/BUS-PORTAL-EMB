@@ -6,19 +6,18 @@ $csrfToken = getCsrfToken();
 $isAdmin = ($currentUser['role'] === 'admin');
 ?>
 <!DOCTYPE html>
-<html lang="si" data-theme="dark" data-accent="jade">
+<html lang="si" data-theme="dark" data-accent="purple">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>පාලන පුවරුව | Admin &amp; Staff Panel - Embilipitiya Bus Portal</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Sinhala:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <title>පාලන පුවරුව | Admin &amp; Staff Panel - EMB BUSES</title>
+  <link rel="stylesheet" href="https://fonts.cdnfonts.com/css/sf-pro-display">
+  <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/singlish-to-sinhala/dist/sinhala-toggle.css">
   <link rel="stylesheet" href="styles.css">
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
 </head>
-<body>
+<body class="admin-portal">
   <div class="ambient-glow ambient-1"></div>
   <div class="ambient-glow ambient-2"></div>
   <div class="ambient-glow ambient-3"></div>
@@ -29,15 +28,15 @@ $isAdmin = ($currentUser['role'] === 'admin');
     <header class="glass-header">
       <div class="brand-wrapper">
         <div class="brand-icon-box">
-          <i class="fas fa-user-shield"></i>
+          <img src="icons/logo.svg" alt="EMB BUSES Logo" class="brand-svg-logo">
         </div>
         <div>
           <h1 class="brand-title" id="adminBrandTitle">පාලන පුවරුව (Admin &amp; Staff Panel)</h1>
           <div class="brand-subtitle">
-            <span class="staff-user-pill">
+            <span class="staff-user-pill" id="headerStaffPill">
               <i class="fas fa-id-badge"></i>
               <strong><?php echo h($currentUser['full_name']); ?></strong>
-              (<?php echo h($currentUser['username']); ?> • <?php echo $isAdmin ? 'Admin' : 'Employee'; ?>)
+              (<span id="headerUsernameText"><?php echo h($currentUser['username']); ?></span> • <?php echo $isAdmin ? 'Admin' : 'Employee'; ?>)
             </span>
           </div>
         </div>
@@ -50,26 +49,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
           <button class="lang-btn" id="langBtnEn" onclick="setAdminLanguage('en')">English</button>
         </div>
 
-        <!-- Color Theme Picker Dropdown -->
-        <div class="color-picker-dropdown">
-          <button class="glass-btn glass-btn-icon" id="colorPickerToggle" onclick="toggleColorPicker(event)" title="Theme Colour">
-            <i class="fas fa-palette"></i>
-          </button>
-          <div class="color-picker-menu" id="colorPickerMenu">
-            <div class="color-picker-header">
-              <i class="fas fa-palette"></i>
-              <span>Theme Colour</span>
-            </div>
-            <div class="color-option-item" data-color="jade" onclick="setAccentColor('jade')"><span class="color-dot dot-jade"></span><span class="color-name">Jade (ජේඩ් කොළ)</span></div>
-            <div class="color-option-item" data-color="blue" onclick="setAccentColor('blue')"><span class="color-dot dot-blue"></span><span class="color-name">Ocean Blue</span></div>
-            <div class="color-option-item" data-color="purple" onclick="setAccentColor('purple')"><span class="color-dot dot-purple"></span><span class="color-name">Amethyst</span></div>
-            <div class="color-option-item" data-color="ruby" onclick="setAccentColor('ruby')"><span class="color-dot dot-ruby"></span><span class="color-name">Ruby</span></div>
-            <div class="color-option-item" data-color="amber" onclick="setAccentColor('amber')"><span class="color-dot dot-amber"></span><span class="color-name">Amber</span></div>
-            <div class="color-option-item" data-color="cyan" onclick="setAccentColor('cyan')"><span class="color-dot dot-cyan"></span><span class="color-name">Cyber Cyan</span></div>
-          </div>
-        </div>
-
-        <!-- Theme Toggle -->
+        <!-- Theme Toggle (Light / Dark Solid Purple) -->
         <button class="glass-btn glass-btn-icon" id="themeToggleBtn" onclick="toggleTheme()" title="Light/Dark">
           <i class="fas fa-sun"></i>
         </button>
@@ -157,6 +137,11 @@ $isAdmin = ($currentUser['role'] === 'admin');
             <i class="fas fa-search search-icon"></i>
             <input type="text" id="admBusSearch" class="glass-input" placeholder="ගමනාන්තය, බස් අංකය, මාර්ගය, නම සොයන්න...">
           </div>
+          <button type="button" class="glass-btn fb-btn-facebook" id="admFbCaptionBtn" onclick="openFbCaptionModal('auto')" title="Facebook Post Caption සාරාංශය (FB Post Caption Summary)">
+            <i class="fab fa-facebook-f"></i>
+            <span id="admFbCaptionBtnText">FB Post Caption</span>
+            <span class="filter-count-badge" id="fbSessionChangeCount" style="display: none;">0</span>
+          </button>
           <button class="glass-btn glass-btn-primary" onclick="openBusModal()">
             <i class="fas fa-plus-circle"></i>
             <span id="admAddBusBtnText">නව බස් රථයක් එක්කරන්න</span>
@@ -311,29 +296,52 @@ $isAdmin = ($currentUser['role'] === 'admin');
     <!-- PANEL 4: Account & Employee Management -->
     <section id="panel-account" class="admin-panel-section" style="display: none;">
       <div class="account-grid">
-        <!-- Change Own Password -->
-        <div class="fares-panel">
-          <h2 class="fares-title" style="margin-bottom: 1rem;">
-            <i class="fas fa-key" style="color: var(--theme-primary);"></i>
-            <span id="chgPwdTitle">මගේ මුරපදය වෙනස් කිරීම (Change My Password)</span>
-          </h2>
-          <form id="changePasswordForm" class="modal-form">
-            <div class="form-group">
-              <label for="curPwd">වත්මන් මුරපදය (Current Password)</label>
-              <input type="password" id="curPwd" required>
-            </div>
-            <div class="form-group">
-              <label for="newPwd">නව මුරපදය (New Password - min 6 chars)</label>
-              <input type="password" id="newPwd" minlength="6" required>
-            </div>
-            <div class="form-group">
-              <label for="confirmPwd">නව මුරපදය තහවුරු කරන්න (Confirm New Password)</label>
-              <input type="password" id="confirmPwd" minlength="6" required>
-            </div>
-            <button type="submit" class="glass-btn glass-btn-primary">
-              <i class="fas fa-save"></i> <span>Update Password</span>
-            </button>
-          </form>
+        <div class="account-self-col" style="display: flex; flex-direction: column; gap: 1.25rem;">
+          <!-- Change Own Username -->
+          <div class="fares-panel" style="margin-bottom: 0;">
+            <h2 class="fares-title" style="margin-bottom: 1rem;">
+              <i class="fas fa-user-edit" style="color: var(--theme-primary);"></i>
+              <span id="chgUserTitle">පරිශීලක නාමය වෙනස් කිරීම (Change Username)</span>
+            </h2>
+            <form id="changeUsernameForm" class="modal-form">
+              <div class="form-group">
+                <label for="newUsernameInput" id="lblNewUsername">නව පරිශීලක නාමය (New Username)* :</label>
+                <input type="text" id="newUsernameInput" pattern="[A-Za-z0-9_.-]{3,32}" value="<?php echo h($currentUser['username']); ?>" required>
+              </div>
+              <div class="form-group">
+                <label for="usernameCurPwd" id="lblUsernamePwd">වත්මන් මුරපදය (Current Password)* :</label>
+                <input type="password" id="usernameCurPwd" required>
+              </div>
+              <button type="submit" class="glass-btn glass-btn-primary">
+                <i class="fas fa-user-check"></i> <span id="btnSaveUsernameText">Update Username</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- Change Own Password -->
+          <div class="fares-panel" style="margin-bottom: 0;">
+            <h2 class="fares-title" style="margin-bottom: 1rem;">
+              <i class="fas fa-key" style="color: var(--theme-primary);"></i>
+              <span id="chgPwdTitle">මගේ මුරපදය වෙනස් කිරීම (Change My Password)</span>
+            </h2>
+            <form id="changePasswordForm" class="modal-form">
+              <div class="form-group">
+                <label for="curPwd">වත්මන් මුරපදය (Current Password)</label>
+                <input type="password" id="curPwd" required>
+              </div>
+              <div class="form-group">
+                <label for="newPwd">නව මුරපදය (New Password - min 6 chars)</label>
+                <input type="password" id="newPwd" minlength="6" required>
+              </div>
+              <div class="form-group">
+                <label for="confirmPwd">නව මුරපදය තහවුරු කරන්න (Confirm New Password)</label>
+                <input type="password" id="confirmPwd" minlength="6" required>
+              </div>
+              <button type="submit" class="glass-btn glass-btn-primary">
+                <i class="fas fa-save"></i> <span>Update Password</span>
+              </button>
+            </form>
+          </div>
         </div>
 
         <?php if ($isAdmin): ?>
@@ -393,8 +401,8 @@ $isAdmin = ($currentUser['role'] === 'admin');
           <div class="form-group">
             <label for="formCategory">කාණ්ඩය (Category)* :</label>
             <select id="formCategory" required>
-              <option value="route03">03 පරණ පාර (Route 03 Old Road)</option>
-              <option value="route122">122 අලුත් පාර (Route 122 New Road)</option>
+              <option value="route03">03 පරණ පාර (Route 03 Low-Level Road)</option>
+              <option value="route122">122 අලුත් පාර (Route 122 High-Level Road)</option>
               <option value="expressway">දක්ෂිණ අධිවේගී (Expressway)</option>
               <option value="route69">69 මහනුවර/කෑගල්ල/උතුර</option>
               <option value="southern">දක්ෂිණ පුරවරය (Southern)</option>
@@ -478,6 +486,84 @@ $isAdmin = ($currentUser['role'] === 'admin');
     </div>
   </div>
 
+  <!-- Modal: Facebook Post Caption Summary Generator -->
+  <div class="modal-overlay" id="fbCaptionModal">
+    <div class="glass-modal fb-caption-modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="fbModalTitle">
+          <i class="fab fa-facebook-square" style="color: #60a5fa;"></i>
+          <span id="fbModalTitleText">Facebook Post Caption සාරාංශය</span>
+        </h3>
+        <button type="button" class="modal-close-btn" onclick="closeFbCaptionModal()" title="Close"><i class="fas fa-times"></i></button>
+      </div>
+
+      <div class="modal-form">
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="fbSourceSelect" id="fbSourceLabel">ඇතුළත් කළ යුතු කාලසටහන් (Source):</label>
+            <select id="fbSourceSelect" onchange="loadAndBuildFbCaption()">
+              <option value="session">මෙම සැසියේ වෙනස් කළ බස් රථ (Session Changes)</option>
+              <option value="today">අද යාවත්කාලීන කළ බස් රථ (Updated Today)</option>
+              <option value="recent">මෑතදී යාවත්කාලීන කළ 15 (Recent 15 Updates)</option>
+              <option value="filtered">දැනට පෙරහන් කළ ලැයිස්තුව (Current Filtered View)</option>
+              <option value="single" id="fbSingleOption" style="display: none;">තෝරාගත් බස් රථය (Selected Bus)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="fbLangSelect" id="fbLangLabel">Caption භාෂාව (Post Language):</label>
+            <select id="fbLangSelect" onchange="buildFbCaption()">
+              <option value="si">සිංහල (Sinhala)</option>
+              <option value="both">සිංහල + English (Bilingual)</option>
+              <option value="en">English Only</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="fbCustomNote" id="fbNoteLabel">විශේෂ නිවේදනය / සටහන (Optional Header Note):</label>
+          <input type="text" id="fbCustomNote" oninput="buildFbCaption()" placeholder="උදා: අද සිට ක්‍රියාත්මක වන නව වේලාවන් / Updated schedule effective today...">
+        </div>
+
+        <div class="fb-options-row">
+          <label class="fb-check-pill">
+            <input type="checkbox" id="fbOptShowVia" checked onchange="buildFbCaption()">
+            <span id="fbOptViaText">හරහා (Via Route)</span>
+          </label>
+          <label class="fb-check-pill">
+            <input type="checkbox" id="fbOptShowDetails" checked onchange="buildFbCaption()">
+            <span id="fbOptDetailsText">බස් නම / අංකය (Bus &amp; Plate)</span>
+          </label>
+          <label class="fb-check-pill">
+            <input type="checkbox" id="fbOptShowBooking" checked onchange="buildFbCaption()">
+            <span id="fbOptBookingText">දුරකථන / ආසන වෙන්කිරීම් (Booking)</span>
+          </label>
+        </div>
+
+        <div class="form-group">
+          <div class="fb-caption-meta" style="margin-bottom: 0.35rem;">
+            <label for="fbCaptionTextarea" style="margin-bottom: 0;" id="fbPreviewLabel">Facebook Post Caption (සෘජුවම Copy කර Paste කරන්න):</label>
+            <span id="fbCaptionMetaCount">0 items • 0 chars</span>
+          </div>
+          <textarea id="fbCaptionTextarea" class="fb-caption-textarea" rows="12" oninput="updateFbCharCount()"></textarea>
+        </div>
+
+        <div class="modal-footer" style="justify-content: space-between;">
+          <button type="button" class="glass-btn glass-btn-danger glass-btn-sm" id="fbClearSessionBtn" onclick="clearFbSessionChanges()" style="display: none;">
+            <i class="fas fa-eraser"></i> <span id="fbClearBtnText">Clear Session Changes</span>
+          </button>
+          <div style="display: flex; gap: 0.6rem; margin-left: auto; flex-wrap: wrap;">
+            <button type="button" class="glass-btn" onclick="loadAndBuildFbCaption()">
+              <i class="fas fa-sync-alt"></i> <span id="fbRefreshBtnText">Refresh</span>
+            </button>
+            <button type="button" class="glass-btn fb-btn-facebook" onclick="copyFbCaption()">
+              <i class="fas fa-copy"></i> <span id="fbCopyBtnText">Copy Caption</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Add / Edit Fare -->
   <div class="modal-overlay" id="fareModal">
     <div class="glass-modal" style="max-width: 520px;">
@@ -553,6 +639,31 @@ $isAdmin = ($currentUser['role'] === 'admin');
       </form>
     </div>
   </div>
+
+  <!-- Modal: Edit User Username & Full Name -->
+  <div class="modal-overlay" id="editUserModal">
+    <div class="glass-modal" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3 class="modal-title"><i class="fas fa-user-edit"></i> <span id="editUserModalTitle">ගිණුම සංස්කරණය (Change Username / Name)</span></h3>
+        <button type="button" class="modal-close-btn" onclick="closeEditUserModal()"><i class="fas fa-times"></i></button>
+      </div>
+      <form id="editUserForm" class="modal-form">
+        <input type="hidden" id="editUserId">
+        <div class="form-group">
+          <label for="editUUsername">Username (3-32 chars)* :</label>
+          <input type="text" id="editUUsername" pattern="[A-Za-z0-9_.-]{3,32}" required>
+        </div>
+        <div class="form-group">
+          <label for="editUFullName">Full Name* :</label>
+          <input type="text" id="editUFullName" required>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="glass-btn" onclick="closeEditUserModal()">Cancel</button>
+          <button type="submit" class="glass-btn glass-btn-primary"><i class="fas fa-save"></i> Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
   <?php endif; ?>
 
   <div class="toast-container" id="toastContainer"></div>
@@ -568,6 +679,8 @@ $isAdmin = ($currentUser['role'] === 'admin');
       ],
     ], JSON_UNESCAPED_UNICODE); ?>;
   </script>
+  <script>window.SINGLISH_NO_AUTO_INIT = true;</script>
+  <script src="https://cdn.jsdelivr.net/npm/singlish-to-sinhala/dist/singlish-to-sinhala.min.js"></script>
   <script src="translations.js"></script>
   <script src="admin.js"></script>
 </body>
