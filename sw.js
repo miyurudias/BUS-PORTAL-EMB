@@ -1,8 +1,8 @@
-// EMB BUSES - Mobile PWA Service Worker (v2.10)
-const CACHE_NAME = 'emb-buses-php-ui23';
+// EMB BUSES - Mobile PWA Service Worker (v2.11)
+const CACHE_NAME = 'emb-buses-php-ui24';
 
 const STATIC_ASSETS = [
-  './styles.css?v=ui23',
+  './styles.css?v=ui24',
   './interface.js?v=ui23',
   './fonts/noto-sans-latin.woff2',
   './assets/vendor/singlish-to-sinhala-1.3.5/sinhala-toggle.css',

@@ -15,7 +15,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
   <script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}</script>
   <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="assets/vendor/singlish-to-sinhala-1.3.5/sinhala-toggle.css">
-  <link rel="stylesheet" href="styles.css?v=ui23">
+  <link rel="stylesheet" href="styles.css?v=ui24">
   <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 </head>

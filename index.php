@@ -26,7 +26,7 @@ $loggedUser = currentUser();
   <link rel="stylesheet" href="assets/vendor/singlish-to-sinhala-1.3.5/sinhala-toggle.css">
 
   <!-- Custom Solid Purple Light/Dark Styles -->
-  <link rel="stylesheet" href="styles.css?v=ui23">
+  <link rel="stylesheet" href="styles.css?v=ui24">
 
   <!-- PWA & Mobile Web App Meta -->
   <link rel="manifest" href="manifest.json">

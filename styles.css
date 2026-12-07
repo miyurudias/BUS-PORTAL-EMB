@@ -9,13 +9,13 @@
   font-weight: 400;
   font-style: normal;
   font-display: swap;
-  size-adjust: 112%;
+  size-adjust: 120%;
   unicode-range: U+0D80-0DFF, U+200C-200D, U+25CC;
 }
 
 :root {
-   --font-main: 'Noto Sans', 'Noto Sans Sinhala', 'Nirmala UI', 'Iskoola Pota', 'Sinhala Sangam MN', 'AFSandarenu', system-ui, sans-serif;
-   --font-sinhala: 'Noto Sans Sinhala', 'Nirmala UI', 'Iskoola Pota', 'Sinhala Sangam MN', 'AFSandarenu', 'Noto Sans', system-ui, sans-serif;
+   --font-main: 'Noto Sans', 'AFSandarenu', system-ui, sans-serif;
+   --font-sinhala: 'AFSandarenu', 'Noto Sans', system-ui, sans-serif;
 
   /* Glass Base Tokens */
   --bg-dark: #0a0e17;
@@ -3797,8 +3797,8 @@ body.admin-portal .sinhala-toggle-container {
   --theme-secondary-rgb: 109, 40, 217;
 }
 :root[data-theme] body { background: var(--bg-dark); }
-:root { font-synthesis: none; }
-:lang(si) { line-height: 1.65; letter-spacing: 0.012em; }
+:root { font-synthesis: weight; }
+:lang(si) { line-height: 1.6; }
 .dep-time, .clock-time, .up-route-time { font-variant-numeric: tabular-nums; }
 button:focus-visible, a:focus-visible, input:focus-visible,
 select:focus-visible, textarea:focus-visible {
