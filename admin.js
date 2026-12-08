@@ -23,6 +23,7 @@ const admState = {
 
   sessionChanges: [],
   fbLoadedItems: [],
+  fbSnapshotFares: [],
   fbSingleEntry: null
 };
 
@@ -185,7 +186,16 @@ window.setAdminLanguage = function(lang, notify = true) {
     admLblFares: isEn ? 'Fare Stages' : 'ගාස්තු සටහන්',
     admTabBusesText: isEn ? 'Manage Bus Schedules' : 'බස් කාලසටහන් කළමනාකරණය',
     admTabFaresText: isEn ? 'Manage Bus Fares' : 'බස් ගාස්තු කළමනාකරණය',
+    admTabVerifyText: isEn ? 'Verify Web Details' : 'වෙබ් දත්ත පරීක්ෂාව',
     admTabToolsText: isEn ? 'Backup / Import / Reset' : 'Backup / Import / Reset',
+    verifyPanelTitle: isEn ? 'Web & Data Verification' : 'වෙබ් අඩවි සහ දත්ත පරීක්ෂාව (Verify Web)',
+    verifyPanelSubtitle: isEn ? 'Live checks for public portal sync, schedules, 2026 fares, ads, and SQLite integrity.' : 'පොදු වෙබ් අඩවිය, කාලසටහන්, 2026 ගාස්තු, දැන්වීම් සහ SQLite දත්ත සමුදාය සජීවීව පරීක්ෂා කරන්න.',
+    verifyRunBtnText: isEn ? 'Run Full Verification' : 'සම්පූර්ණ පරීක්ෂාව අරඹන්න (Run Verification)',
+    verifyOpenWebText: isEn ? 'Open Web Portal' : 'වෙබ් පිටුව බලන්න',
+    vLblWebStatus: isEn ? 'Live Web Sync' : 'වෙබ් සමමුහුර්තකරණය',
+    vLblPassed: isEn ? 'Passed Checks' : 'සමත් පරීක්ෂණ',
+    vLblWarnings: isEn ? 'Warnings / Notes' : 'අවවාද / සටහන්',
+    vLblErrors: isEn ? 'Critical Errors' : 'බරපතළ දෝෂ',
     admTabAccountText: isEn ? 'My account' : 'මගේ ගිණුම',
     adminStaffLabel: isEn ? 'Staff accounts' : 'සේවක ගිණුම්',
     admAddBusBtnText: isEn ? 'Add New Bus' : 'නව බස් රථයක් එක්කරන්න',
@@ -201,11 +211,13 @@ window.setAdminLanguage = function(lang, notify = true) {
     admFbCaptionBtnText: isEn ? 'FB Post Caption' : 'FB Post Caption',
     fbModalTitleText: isEn ? 'Facebook Post Caption Summary' : 'Facebook Post Caption සාරාංශය',
     fbSourceLabel: isEn ? 'Schedules to Include (Source):' : 'ඇතුළත් කළ යුතු කාලසටහන් (Source):',
+    fbRouteLabel: isEn ? 'Select Route:' : 'මාර්ගය තෝරන්න (Select Route):',
     fbLangLabel: isEn ? 'Caption Language:' : 'Caption භාෂාව (Post Language):',
     fbNoteLabel: isEn ? 'Announcement / Custom Note (Optional):' : 'විශේෂ නිවේදනය / සටහන (Optional):',
-    fbOptViaText: isEn ? 'Via Route Towns' : 'හරහා (Via Route)',
+    fbOptViaText: isEn ? 'Via & Notes' : 'හරහා / සටහන් (Via & Notes)',
     fbOptDetailsText: isEn ? 'Bus Name / Plate' : 'බස් නම / අංකය',
-    fbOptBookingText: isEn ? 'Booking Phone / Link' : 'දුරකථන / ආසන වෙන්කිරීම්',
+    fbOptBookingText: isEn ? 'Seat Booking' : 'ආසන වෙන්කිරීම් (Seat Booking)',
+    fbOptFaresText: isEn ? 'Include 2026 Bus Fares' : '2026 බස් ගාස්තු (Include 2026 Fares)',
     fbCopyBtnText: isEn ? 'Copy Caption' : 'Copy Caption',
     fbClearBtnText: isEn ? 'Clear Changes' : 'වෙනස්කම් ඉවත් කරන්න'
   };
@@ -250,6 +262,9 @@ window.switchAdminTab = function(tab) {
     sec.style.display = sec.id === `panel-${tab}` ? 'block' : 'none';
   });
   window.refreshAdminSinglishPlacement?.();
+  if (tab === 'verify' && !admState.verifyHasRun) {
+    runPortalVerification();
+  }
 };
 
 const adminMobileLayout = window.matchMedia('(max-width: 768px)');
@@ -1144,12 +1159,13 @@ window.clearFbSessionChanges = function() {
 window.openFbCaptionModal = function(mode = 'auto', busId = null) {
   const modal = document.getElementById('fbCaptionModal');
   const sourceSel = document.getElementById('fbSourceSelect');
+  const routeSel = document.getElementById('fbRouteFilter');
   const singleOpt = document.getElementById('fbSingleOption');
   const langSel = document.getElementById('fbLangSelect');
   if (!modal || !sourceSel) return;
 
   if (langSel) {
-    langSel.value = admState.lang === 'en' ? 'en' : 'si';
+    langSel.value = 'si';
   }
 
   if (mode === 'single' && busId !== null) {
@@ -1166,13 +1182,19 @@ window.openFbCaptionModal = function(mode = 'auto', busId = null) {
       singleOpt.textContent = `${bus.time} - ${translateDynamicText(bus.destination, admState.lang)}`;
     }
     sourceSel.value = 'single';
+    if (routeSel) routeSel.value = 'all';
   } else {
     admState.fbSingleEntry = null;
     if (singleOpt) singleOpt.style.display = 'none';
     if (mode === 'auto') {
-      sourceSel.value = admState.sessionChanges.length > 0 ? 'session' : 'recent';
+      sourceSel.value = admState.sessionChanges.length > 0 ? 'session' : 'full';
     } else {
       sourceSel.value = mode;
+    }
+    if (routeSel) {
+      routeSel.value = (sourceSel.value === 'filtered' && admState.busCategory && admState.busCategory !== 'all' && admState.busCategory !== 'booking')
+        ? admState.busCategory
+        : 'all';
     }
   }
 
@@ -1187,11 +1209,21 @@ window.closeFbCaptionModal = function() {
 };
 
 window.loadAndBuildFbCaption = async function() {
-  const source = document.getElementById('fbSourceSelect')?.value || 'recent';
+  const source = document.getElementById('fbSourceSelect')?.value || 'full';
+  const includeFares = Boolean(document.getElementById('fbOptIncludeFares')?.checked);
   const textarea = document.getElementById('fbCaptionTextarea');
   if (textarea) {
-    textarea.value = 'Generating Facebook caption summary...';
+    textarea.value = 'Generating Facebook caption...';
   }
+
+  const ensureSnapshotFares = async () => {
+    if (admState.fbSnapshotFares.length > 0) return;
+    const snapRes = await fetch('api/buses.php?snapshot=1', { cache: 'no-store' });
+    const snapData = await snapRes.json();
+    if (snapData && snapData.success && Array.isArray(snapData.fares)) {
+      admState.fbSnapshotFares = snapData.fares;
+    }
+  };
 
   if (source === 'single' && admState.fbSingleEntry) {
     admState.fbLoadedItems = [admState.fbSingleEntry];
@@ -1201,11 +1233,36 @@ window.loadAndBuildFbCaption = async function() {
 
   if (source === 'session') {
     admState.fbLoadedItems = admState.sessionChanges.slice();
+    if (includeFares) {
+      try { await ensureSnapshotFares(); } catch (_) {}
+    }
     buildFbCaption();
     return;
   }
 
   try {
+    const sessionMap = new Map(
+      admState.sessionChanges.filter(s => s.bus).map(s => [s.bus.id, s])
+    );
+
+    if (source === 'full') {
+      const res = await fetch('api/buses.php?snapshot=1', { cache: 'no-store' });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Failed to load full schedule snapshot');
+      admState.fbSnapshotFares = Array.isArray(data.fares) ? data.fares : [];
+      const items = Array.isArray(data.buses) ? data.buses : [];
+      admState.fbLoadedItems = items.map(bus => {
+        const match = sessionMap.get(bus.id);
+        return {
+          action: match ? match.action : 'schedule',
+          bus,
+          previousTime: match ? match.previousTime : null
+        };
+      });
+      buildFbCaption();
+      return;
+    }
+
     const params = new URLSearchParams({
       mode: 'grid',
       limit: source === 'filtered' ? '100' : (source === 'today' ? '100' : '15')
@@ -1222,7 +1279,10 @@ window.loadAndBuildFbCaption = async function() {
       params.set('sort', 'recent');
     }
 
-    const res = await fetch(`api/buses.php?${params.toString()}`, { cache: 'no-store' });
+    const [res] = await Promise.all([
+      fetch(`api/buses.php?${params.toString()}`, { cache: 'no-store' }),
+      includeFares ? ensureSnapshotFares() : Promise.resolve()
+    ]);
     const data = await res.json();
     if (!data.success) throw new Error(data.error || 'Failed to load buses for caption');
 
@@ -1234,10 +1294,6 @@ window.loadAndBuildFbCaption = async function() {
       const userEdited = items.filter(b => b.updatedBy && b.updatedBy !== 'system');
       items = userEdited.length > 0 ? userEdited : items.slice(0, 10);
     }
-
-    const sessionMap = new Map(
-      admState.sessionChanges.filter(s => s.bus).map(s => [s.bus.id, s])
-    );
 
     admState.fbLoadedItems = items.map(bus => {
       const match = sessionMap.get(bus.id);
@@ -1256,8 +1312,409 @@ window.loadAndBuildFbCaption = async function() {
   }
 };
 
+function getFbCleanPlate(bus) {
+  const plate = String(bus?.busNumber || '').trim();
+  return plate && plate !== '-' ? plate : '';
+}
+
+function getFbEntryStatusPrefix(entry, lang) {
+  if (entry.action === 'cancelled') {
+    return lang === 'en' ? '[CANCELLED] ' : '[අවලංගුයි] ';
+  }
+  if (entry.action === 'added') {
+    return lang === 'en' ? '[NEW] ' : '[නව වාරය] ';
+  }
+  if (entry.action === 'updated') {
+    return lang === 'en' ? '[UPDATED] ' : '[යාවත්කාලීන] ';
+  }
+  return '';
+}
+
+function formatFbTimeRange(entry) {
+  const t = entry.bus?.time || '--:--';
+  if (entry.previousTime && entry.previousTime !== t) {
+    return `${entry.previousTime} -> ${t}`;
+  }
+  return t;
+}
+
+function cleanFbNotes(notes, skipPatterns = []) {
+  let txt = String(notes || '').trim();
+  if (!txt) return '';
+  for (const pat of skipPatterns) {
+    if (pat.test(txt)) return '';
+  }
+  return txt;
+}
+
+function cleanBookingUrlForPost(rawUrl) {
+  let u = String(rawUrl || '').trim();
+  if (!u) return '';
+  u = u.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  return u;
+}
+
+function formatFbSeatBookingLines(bus, opts) {
+  if (!opts || !opts.showBooking) return [];
+  const phone = String(bus?.bookingPhone || '').trim();
+  const link = cleanBookingUrlForPost(bus?.bookingLink);
+  if (!phone && !link) return [];
+
+  // Multi-operator labeled phones separated by '|' e.g. "Rajapakse... : 071... | Sethmini... : 070..."
+  if (phone && phone.includes('|') && phone.includes(':')) {
+    const parts = phone.split('|').map(p => p.trim()).filter(Boolean);
+    const out = ['For seat booking'];
+    if (link) out.push(link);
+    parts.forEach(p => out.push(p));
+    return out;
+  }
+
+  if (link && phone) {
+    return [`For seat booking: ${link} | ${phone}`];
+  }
+  if (phone) {
+    return [`For seat booking: ${phone}`];
+  }
+  return [`For seat booking: ${link}`];
+}
+
+function compactHyphen(text) {
+  return String(text || '').replace(/\s*-\s*/g, '-').trim();
+}
+
+function stripTrailingParan(text) {
+  return String(text || '').replace(/^\((.+)\)$/u, '$1').trim();
+}
+
+function formatFbRoute03Or122Line(entry, opts, lang, isInbound = false) {
+  const bus = entry.bus || {};
+  const prefix = getFbEntryStatusPrefix(entry, lang);
+  const timeTxt = formatFbTimeRange(entry);
+  const plate = getFbCleanPlate(bus);
+  const namePart = opts.showDetails
+    ? [bus.busName || bus.operator || '', plate].filter(Boolean).join(' ')
+    : (bus.destination || '');
+
+  let noteText = '';
+  const rawNotes = String(bus.notes || '').trim();
+  if (opts.showVia) {
+    noteText = cleanFbNotes(rawNotes, isInbound ? [
+      /^බැස්ටියන් මාවත/i,
+      /^CBS පිටකොටුව$/i
+    ] : []);
+  }
+
+  // Normalize Maharagama / Nugegoda / Apeksha hospital return tags
+  if (isInbound && noteText) {
+    noteText = noteText
+      .replace(/^මහරගමින් පිටත්වේ$/u, 'මහරගමින්')
+      .replace(/^නුගේගොඩින් පිටත්වේ$/u, 'නුගේගොඩින්');
+  }
+
+  let extraBulletLine = '';
+  if (noteText && noteText.includes('*')) {
+    const idx = noteText.indexOf('*');
+    extraBulletLine = noteText.slice(idx).trim();
+    noteText = noteText.slice(0, idx).trim();
+  }
+
+  // Normalize notes so schedule tags like (ඉරිදා හැර) / (සතියේ දින) / (අර්ධ සුඛෝපභෝගී සේවාව) appear cleanly
+  let parenChunk = '';
+  if (noteText) {
+    let cleaned = noteText.replace(/\s*පැමිණේ$/u, '').trim();
+    // Separate trailing day condition if combined without parens
+    cleaned = cleaned
+      .replace(/\s+(ඉරිදා හැර|සෙනසුරාදා හැර|සතියේ දින)$/u, ')($1')
+      .replace(/\s*\.\s*/g, ')(');
+    parenChunk = `(${cleaned.replace(/^\(|\)$/g, '').replace(/\)\s*\(/g, ')(')})`;
+  }
+
+  if (!isInbound && bus.serviceType === 'Semi-Luxury' && !parenChunk.includes('අර්ධ සුඛෝපභෝගී')) {
+    parenChunk += '(අර්ධ සුඛෝපභෝගී සේවාව)';
+  }
+
+  const lines = [`${prefix}${timeTxt} ${namePart}${parenChunk}`.trim()];
+  lines.push(...formatFbSeatBookingLines(bus, opts));
+  if (extraBulletLine) lines.push(extraBulletLine);
+
+  return lines.join('\n');
+}
+
+function formatFbExpresswayOutbound(entry, opts, lang) {
+  const bus = entry.bus || {};
+  const prefix = getFbEntryStatusPrefix(entry, lang);
+  const timeTxt = formatFbTimeRange(entry);
+  const dest = compactHyphen(lang === 'en' ? translateDynamicText(bus.destination || '', 'en') : (bus.destination || ''));
+  const plate = getFbCleanPlate(bus);
+  const busLine = [bus.busName || bus.operator || '', plate].filter(Boolean).join(' ');
+
+  const rawNotes = opts.showVia ? String(bus.notes || '').trim() : '';
+  const rawVia = opts.showVia ? String(bus.via || '').trim() : '';
+
+  // Clean redundant boilerplate from via & notes
+  let cleanVia = rawVia
+    .replace(/බරවකුඹුක හුවමාරුව ඔස්සේ අධිවේගී මාර්ගය/gu, '')
+    .replace(/බරවකුඹුක හුවමාරුව ඔස්සේ/gu, '')
+    .replace(/^දක්ෂිණ අධිවේගී මාර්ගය ඔස්සේ$/gu, '')
+    .trim();
+
+  let dayOnlyNote = '';
+  let originNote = '';
+  if (rawNotes) {
+    const cleanedNote = rawNotes
+      .replace(/\.?\s*බරවකුඹුක හුවමාරුව ඔස්සේ අධිවේගී මාර්ගය\.?/gu, '')
+      .replace(/\.?\s*බරවකුඹුක හුවමාරුව ඔස්සේ\.?/gu, '')
+      .trim()
+      .replace(/\.+$/, '');
+    if (/^(ඉරිදා හැර|සෙනසුරාදා හැර|සතියේ දින)/u.test(cleanedNote)) {
+      const m = cleanedNote.match(/^(ඉරිදා හැර|සෙනසුරාදා හැර|සතියේ දින)[.\s]*(.*)$/u);
+      dayOnlyNote = m ? m[1] : cleanedNote;
+      originNote = m && m[2] ? m[2].trim() : '';
+    } else if (/^තාවකාලික ධාවනය$/u.test(cleanedNote)) {
+      // Plate already contains (Temporary)
+      originNote = '';
+    } else {
+      originNote = cleanedNote;
+    }
+  }
+
+  let headerParens = '';
+  if (cleanVia) headerParens += `(${cleanVia})`;
+  if (originNote) headerParens += `(${originNote})`;
+
+  const lines = [`${prefix}${timeTxt} ${dest}${headerParens}`.trim()];
+  if (opts.showDetails && busLine) {
+    lines.push(dayOnlyNote ? `${busLine}(${dayOnlyNote})` : busLine);
+  } else if (dayOnlyNote) {
+    lines.push(`(${dayOnlyNote})`);
+  }
+  lines.push(...formatFbSeatBookingLines(bus, opts));
+  return lines.join('\n');
+}
+
+function formatFbExpresswayInbound(entry, opts, lang, groupType) {
+  const bus = entry.bus || {};
+  const prefix = getFbEntryStatusPrefix(entry, lang);
+  const timeTxt = formatFbTimeRange(entry);
+  const plate = getFbCleanPlate(bus);
+  const busLine = [bus.busName || bus.operator || '', plate].filter(Boolean).join(' ');
+  const via = opts.showVia ? String(bus.via || '').trim() : '';
+  const notes = opts.showVia ? String(bus.notes || '').trim() : '';
+
+  const lines = [];
+  if (groupType === 'colombo') {
+    lines.push(`${prefix}${timeTxt} ${opts.showDetails ? busLine : (bus.destination || '')}`.trim());
+    const parenParts = [];
+    if (notes && !/තාවකාලික ධාවනය/u.test(notes)) parenParts.push(notes);
+    if (via && via !== 'දක්ෂිණ අධිවේගී මාර්ගය ඔස්සේ') parenParts.push(via);
+    if (parenParts.length > 0) lines.push(`(${parenParts.join(' ')})`);
+  } else {
+    let inlineNote = '';
+    if (notes && !/කඩවතින් පිටත්වේ|තාවකාලික ධාවනය/u.test(notes)) {
+      inlineNote = notes.replace(/\s*\(තාවකාලික ධාවනය\)/u, '').trim();
+    } else if (via && !/දක්ෂිණ අධිවේගී මාර්ගය ඔස්සේ/u.test(via)) {
+      inlineNote = via.replace(/\s*හරහා\s*/u, ' හරහා ').trim();
+    }
+    if (via && inlineNote && !inlineNote.includes('සූරියවැව') && /සූරියවැව/u.test(via)) {
+      inlineNote = via;
+    }
+    const header = `${prefix}${timeTxt} ${opts.showDetails ? busLine : (bus.destination || '')}`.trim();
+    lines.push(inlineNote ? `${header}(${inlineNote})` : header);
+  }
+  lines.push(...formatFbSeatBookingLines(bus, opts));
+  return lines.join('\n');
+}
+
+function formatFbRegionalBlock(entry, opts, lang) {
+  const bus = entry.bus || {};
+  const prefix = getFbEntryStatusPrefix(entry, lang);
+  const timeTxt = formatFbTimeRange(entry);
+  const destRaw = lang === 'en' ? translateDynamicText(bus.destination || '', 'en') : (bus.destination || '');
+  const dest = compactHyphen(destRaw);
+  const plate = getFbCleanPlate(bus);
+  const busName = bus.busName || bus.operator || '';
+  const busLine = [busName, plate].filter(Boolean).join(' ');
+  const via = opts.showVia ? String(bus.via || '').trim() : '';
+  const notes = opts.showVia ? String(bus.notes || '').trim() : '';
+
+  // Clean up notes: separate origin ("... සිට HH:MM"), service tag, rotation, and return time ("... ආපසු HH:MM")
+  let originNote = '';
+  let serviceTag = '';
+  let rotationTag = '';
+  let dayTag = '';
+  let returnNote = '';
+
+  if (notes) {
+    const cleaned = notes.replace(/\.+$/, '');
+    const segments = cleaned.split(/\.\s*/).map(s => s.trim()).filter(Boolean);
+    segments.forEach(seg => {
+      if (/^(rotation|\(rotation\))$/i.test(seg)) {
+        rotationTag = 'rotation';
+      } else if (/සුඛෝපභෝගී සේවාව/u.test(seg)) {
+        serviceTag = seg;
+      } else if (/ආපසු\s+/u.test(seg)) {
+        // e.g. "මහනුවරින් ආපසු 10:35" -> "මහනුවරින් 10:35"
+        let r = seg.replace(/\s*ආපසු\s+/gu, ' ');
+        if (/(ඉරිදා පමණි|සෙනසුරාදා පමණි|ඉරිදා හැර|සෙනසුරාදා හැර|\(.*?\))/u.test(r)) {
+          r = r.replace(/\s*\(([^)]+)\)/gu, ')($1');
+        }
+        returnNote = r;
+      } else if (/සිට\s+\d/u.test(seg)) {
+        originNote = seg;
+      } else if (/^(ඉරිදා|සෙනසුරාදා)/u.test(seg)) {
+        dayTag = seg;
+      } else if (seg.includes('rotation')) {
+        rotationTag = 'rotation';
+      } else {
+        returnNote = returnNote ? `${returnNote})(${seg}` : seg;
+      }
+    });
+  }
+
+  let destLine = `${prefix}${timeTxt} ${dest}`;
+  // For longer routes or specific corridors include key via on first line (matching official FB post)
+  const category = bus.category || '';
+  const includeViaInline = via && (
+    category !== 'route69'
+    || /මිහින්තලේ|තලාව|රත්නපුර|අනුරාධපුර|මාතලේ/u.test(via)
+  );
+  if (includeViaInline && !dest.includes(via.replace(/\s*හරහා$/u, ''))) {
+    destLine += `(${via})`;
+  }
+  if (originNote) {
+    destLine += `(${originNote})`;
+  }
+
+  const lines = [destLine.trim()];
+
+  if (opts.showDetails && busLine) {
+    let suffix = '';
+    if (serviceTag) suffix += `(${serviceTag})`;
+    if (rotationTag || /\(rotation\)/i.test(busLine)) {
+      if (!/\(rotation\)/i.test(busLine)) suffix += '(rotation)';
+    }
+    if (dayTag) suffix += `(${dayTag})`;
+    if (returnNote) suffix += `(${returnNote})`;
+    lines.push(`${busLine}${suffix}`);
+  } else {
+    const meta = [serviceTag, rotationTag, dayTag, returnNote].filter(Boolean).map(s => `(${s})`).join('');
+    if (meta) lines.push(meta);
+  }
+
+  lines.push(...formatFbSeatBookingLines(bus, opts));
+  return lines.join('\n');
+}
+
+function formatFareNumber(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return String(val || '');
+  return num.toFixed(2);
+}
+
+function getLiveFareAmount(fares, routeCode, segmentMatch, typeCode = null) {
+  const match = (fares || []).find(f =>
+    String(f.route) === routeCode
+    && String(f.segment || '').includes(segmentMatch)
+    && (!typeCode || String(f.typeCode || f.type_code || '') === typeCode)
+  );
+  return match ? formatFareNumber(match.fare) : null;
+}
+
+function buildFbFaresText(fares, routeFilter) {
+  if (!fares || fares.length === 0) return '';
+  const routeGroupsMap = {
+    route03: ['3-1'],
+    route122: ['122/210', '210'],
+    expressway: ['EX'],
+    route69: ['69', '69-1', '69/15-7', '69/15-7/87-1', '69/15-8'],
+    southern: ['11-1', '11/342', '210-2', '211', '211/5', '211/69/45', '363', '363-12', '493-1', '493-3', '493-4', '493/5'],
+    uvawellassa: ['25', '25/27/218', '25/76', '998'],
+    other: ['3/245', '66', '210/250', '488', '750/3']
+  };
+
+  const allowedRoutes = routeFilter !== 'all' ? new Set(routeGroupsMap[routeFilter] || []) : null;
+  const sortedFares = fares.slice().sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0));
+  const filtered = sortedFares.filter(f => {
+    const r = String(f.route || '');
+    if (r === 'EX') return false;
+    return allowedRoutes ? allowedRoutes.has(r) : true;
+  });
+  if (filtered.length === 0) return '';
+
+  const out = [
+    '2026 ජූලි 06 වාර්ෂික බස් ගාස්තු සංශෝධනයට අනුව බස් ගාස්තු',
+    'N-සාමාන්‍ය සේවා(Normal)',
+    'S-අර්ධ සුඛෝපභෝගී සේවා(Semi-Luxury)',
+    'A/C-සුඛෝපභෝගී සේවා(Luxury)'
+  ];
+
+  // Track printed route+typeCode headers; special handling for 25, 69, 69-1, 211/5
+  let lastGroupKey = '';
+  let printedRoute25 = false;
+  let printedRoute69_1 = false;
+
+  filtered.forEach(item => {
+    const r = String(item.route || '');
+    const tc = String(item.typeCode || item.type_code || 'N') === 'AC' ? 'A/C' : String(item.typeCode || item.type_code || 'N');
+    const segRaw = String(item.segment || '').trim();
+    const amt = formatFareNumber(item.fare);
+
+    // Special format for Route 25: "25 ඇඹිලිපිටිය-තණමල්විල(N)" followed by indented sub-lines
+    if (r === '25') {
+      const m = segRaw.match(/^(.+?)\s*\(([^)]+)\)$/u);
+      if (m) {
+        if (!printedRoute25) {
+          out.push(`25 ${compactHyphen(m[1])}(${tc})`);
+          printedRoute25 = true;
+        }
+        out.push(`${m[2].trim()} ${amt}`);
+        lastGroupKey = '25|N';
+        return;
+      }
+    }
+
+    // Special format for Route 69: "69 ඇඹිලිපිටිය-කෑගල්ල(N)\nපෞද්ගලික 827.00"
+    if (r === '69') {
+      const m = segRaw.match(/^(.+?)\s*\(([^)]+)\)$/u);
+      if (m) {
+        out.push(`69 ${compactHyphen(m[1])}(${tc})`);
+        out.push(`${m[2].trim()} ${amt}`);
+        lastGroupKey = '69|N';
+        return;
+      }
+    }
+
+    // Special format for Route 69-1: Private/SLTB under single "69-1 මහනුවර-ඇඹිලිපිටිය(N)"
+    if (r === '69-1' && /\((පෞද්ගලික|ලංගම)\)/u.test(segRaw)) {
+      const m = segRaw.match(/^(.+?)\s*\(([^)]+)\)$/u);
+      if (m) {
+        if (!printedRoute69_1) {
+          out.push(`69-1 ${compactHyphen(m[1])}(${tc})`);
+          printedRoute69_1 = true;
+        }
+        out.push(`${m[2].trim()} ${amt}`);
+        lastGroupKey = '69-1|N';
+        return;
+      }
+    }
+
+    const cleanSeg = compactHyphen(segRaw.replace(/\s*\(A\/C\)$/i, ''));
+    const groupKey = r === '211/5'
+      ? (segRaw.includes('කුඹුගොඩආර') ? `211/5-sub|${tc}` : `${r}|${tc}|${item.id}`)
+      : `${r}|${tc}`;
+
+    const showRoutePrefix = groupKey !== lastGroupKey && !(r === '211/5' && lastGroupKey.startsWith('211/5-sub'));
+    out.push(showRoutePrefix ? `${r} ${cleanSeg}(${tc}) ${amt}` : `${cleanSeg}(${tc}) ${amt}`);
+    lastGroupKey = groupKey;
+  });
+
+  return out.join('\n');
+}
+
 function formatBusCaptionEntry(entry, lang, opts) {
-  const { bus, action, previousTime } = entry;
+  const bus = entry?.bus || {};
+  const action = entry?.action;
+  const previousTime = entry?.previousTime;
   const destSi = translateDynamicText(bus.destination || '', 'si');
   const destEn = translateDynamicText(bus.destination || '', 'en');
   const destLabel = lang === 'si' ? destSi : (lang === 'en' ? destEn : (destSi === destEn ? destSi : `${destSi} / ${destEn}`));
@@ -1270,120 +1727,289 @@ function formatBusCaptionEntry(entry, lang, opts) {
   if (action === 'cancelled') {
     timeStr = lang === 'en' ? `❌ CANCELLED (${bus.time})` : `❌ අවලංගුයි (${bus.time})`;
   } else if (previousTime && previousTime !== bus.time) {
-    timeStr = `🕒 ${previousTime} ➝ ${bus.time}`;
-  } else {
-    timeStr = `🕒 ${bus.time}`;
+    timeStr = `${previousTime} -> ${bus.time}`;
   }
 
   const tagPrefix = action === 'added'
-    ? (lang === 'en' ? '[NEW] ' : (lang === 'si' ? '[නව වාරය] ' : '[NEW / නව] '))
+    ? (lang === 'en' ? '[NEW] ' : '[නව වාරය] ')
     : (action === 'updated' && (!previousTime || previousTime === bus.time)
-      ? (lang === 'en' ? '[UPDATED] ' : (lang === 'si' ? '[යාවත්කාලීන] ' : '[UPDATED] '))
+      ? (lang === 'en' ? '[UPDATED] ' : '[යාවත්කාලීන] ')
       : '');
 
   const routeTxt = bus.route ? (lang === 'en' ? `Route ${bus.route}` : `මාර්ග අංක ${bus.route}`) : '';
   const lines = [`• ${tagPrefix}${timeStr} | ${routeTxt ? `${routeTxt} - ` : ''}${destLabel}`];
 
   if (opts.showDetails) {
-    const details = [srvLabel, bus.operator, bus.busName, bus.busNumber].filter(Boolean).join(' • ');
-    if (details) {
-      lines.push(`   🚌 ${details}`);
-    }
+    const plate = getFbCleanPlate(bus);
+    const details = [srvLabel, bus.operator, bus.busName, plate].filter(Boolean).join(' • ');
+    if (details) lines.push(`   ${details}`);
   }
 
   if (opts.showVia && bus.via) {
-    const viaSi = translateDynamicText(bus.via, 'si');
-    const viaEn = translateDynamicText(bus.via, 'en');
-    const viaLabel = lang === 'si' ? viaSi : (lang === 'en' ? viaEn : viaSi);
-    lines.push(`   📍 ${lang === 'en' ? 'Via' : 'හරහා'}: ${viaLabel}`);
+    const viaLabel = lang === 'en' ? translateDynamicText(bus.via, 'en') : translateDynamicText(bus.via, 'si');
+    lines.push(`   ${lang === 'en' ? 'Via' : 'හරහා'}: ${viaLabel}`);
   }
 
   if (opts.showBooking) {
     const contactParts = [];
-    if (bus.bookingPhone) contactParts.push(`📞 ${bus.bookingPhone}`);
-    if (bus.bookingLink) contactParts.push(`🔗 ${bus.bookingLink}`);
-    if (contactParts.length > 0) {
-      lines.push(`   ${contactParts.join(' | ')}`);
-    }
-    if (bus.notes) {
-      lines.push(`   ℹ️ ${bus.notes}`);
-    }
+    if (bus.bookingPhone) contactParts.push(`For seat booking: ${bus.bookingPhone}`);
+    if (bus.bookingLink) contactParts.push(bus.bookingLink);
+    if (contactParts.length > 0) lines.push(`   ${contactParts.join(' | ')}`);
+    if (opts.showVia && bus.notes) lines.push(`   (${bus.notes})`);
   }
 
   return lines.join('\n');
+}
+
+function sortByBusTime(a, b) {
+  return String(a.bus?.time || '').localeCompare(String(b.bus?.time || ''));
 }
 
 window.buildFbCaption = function() {
   const textarea = document.getElementById('fbCaptionTextarea');
   if (!textarea) return;
 
-  const lang = document.getElementById('fbLangSelect')?.value || 'si';
-  const customNote = (document.getElementById('fbCustomNote')?.value || '').trim();
-  const opts = {
-    showVia: Boolean(document.getElementById('fbOptShowVia')?.checked),
-    showDetails: Boolean(document.getElementById('fbOptShowDetails')?.checked),
-    showBooking: Boolean(document.getElementById('fbOptShowBooking')?.checked)
-  };
+  try {
+    const source = document.getElementById('fbSourceSelect')?.value || 'full';
+    const routeFilter = document.getElementById('fbRouteFilter')?.value || 'all';
+    const lang = document.getElementById('fbLangSelect')?.value || 'si';
+    const customNote = (document.getElementById('fbCustomNote')?.value || '').trim();
+    const opts = {
+      showVia: Boolean(document.getElementById('fbOptShowVia')?.checked),
+      showDetails: Boolean(document.getElementById('fbOptShowDetails')?.checked),
+      showBooking: Boolean(document.getElementById('fbOptShowBooking')?.checked),
+      includeFares: Boolean(document.getElementById('fbOptIncludeFares')?.checked)
+    };
 
-  const entries = admState.fbLoadedItems || [];
-  if (entries.length === 0) {
-    textarea.value = lang === 'en'
-      ? 'No matching or updated bus schedules found for this selection. Try editing a bus or choosing "Recent 15 Updates" / "Current Filtered View".'
-      : 'මෙම තේරීම සඳහා යාවත්කාලීන කළ බස් කාලසටහන් හමු නොවීය. කරුණාකර බස් වේලාවක් සංස්කරණය කරන්න හෝ "Recent 15 Updates" / "Current Filtered View" තෝරන්න.';
-    updateFbCharCount();
-    return;
-  }
+    let entries = (admState.fbLoadedItems || []).slice();
+    if (routeFilter !== 'all') {
+      entries = entries.filter(e => e.bus?.category === routeFilter);
+    }
+    entries.sort(sortByBusTime);
 
-  const todayDate = getColomboDateStr();
-  const departures = entries.filter(e => e.bus?.direction === 'from_embilipitiya');
-  const arrivals = entries.filter(e => e.bus?.direction === 'to_embilipitiya');
+    if (entries.length === 0) {
+      textarea.value = lang === 'en'
+        ? 'No matching or updated bus schedules found for this route/selection. Try choosing "Full Official Timetable & Fares" or another route.'
+        : 'මෙම මාර්ගය හෝ තේරීම සඳහා ගැලපෙන බස් කාලසටහන් හමු නොවීය. කරුණාකර "සම්පූර්ණ නිල කාලසටහන" හෝ වෙනත් මාර්ගයක් තෝරන්න.';
+      updateFbCharCount();
+      return;
+    }
 
+    // English-only concise format
+    if (lang === 'en') {
+      const todayDate = getColomboDateStr();
+      const departures = entries.filter(e => e.bus?.direction === 'from_embilipitiya');
+      const arrivals = entries.filter(e => e.bus?.direction === 'to_embilipitiya');
+      const out = [
+        'EMB BUSES | Embilipitiya Central Bus Station Timetable',
+        `Date: ${todayDate}`
+      ];
+      if (customNote) out.push(`Notice: ${customNote}`);
+      out.push('');
+      if (departures.length > 0) {
+        out.push('Departures from Embilipitiya:');
+        departures.forEach(entry => out.push(formatBusCaptionEntry(entry, 'en', opts)));
+        out.push('');
+      }
+      if (arrivals.length > 0) {
+        out.push('Towards Embilipitiya (Returns):');
+        arrivals.forEach(entry => out.push(formatBusCaptionEntry(entry, 'en', opts)));
+        out.push('');
+      }
+      const fares = admState.fbSnapshotFares || [];
+      if (opts.includeFares && fares.length > 0) {
+        const fareText = buildFbFaresText(fares, routeFilter);
+        if (fareText) out.push(fareText);
+      }
+      out.push('View full schedules and 2026 bus fares on the EMB BUSES portal.');
+      textarea.value = out.join('\n').trim();
+      updateFbCharCount();
+      return;
+    }
+
+  // Official Sinhala Facebook Post Template (or Bilingual)
   const out = [];
-  if (lang === 'si') {
-    out.push('🚌 EMB BUSES | ඇඹිලිපිටිය බස් කාලසටහන් යාවත්කාලීන කිරීම');
-    out.push(`📅 දිනය: ${todayDate}`);
-  } else if (lang === 'en') {
-    out.push('🚌 EMB BUSES | Embilipitiya Bus Timetable Update');
-    out.push(`📅 Date: ${todayDate}`);
-  } else {
-    out.push('🚌 EMB BUSES | ඇඹිලිපිටිය බස් කාලසටහන් යාවත්කාලීන කිරීම (Timetable Update)');
-    out.push(`📅 දිනය / Date: ${todayDate}`);
-  }
-
   if (customNote) {
     out.push(`📢 ${customNote}`);
-  }
-  out.push('');
-
-  if (departures.length > 0) {
-    const depHdr = lang === 'si'
-      ? '🔴 ඇඹිලිපිටියෙන් පිටත්වීම්:'
-      : (lang === 'en' ? '🔴 Departures from Embilipitiya:' : '🔴 ඇඹිලිපිටියෙන් පිටත්වීම් (From Embilipitiya):');
-    out.push(depHdr);
-    departures.forEach(entry => out.push(formatBusCaptionEntry(entry, lang, opts)));
     out.push('');
   }
 
-  if (arrivals.length > 0) {
-    const arrHdr = lang === 'si'
-      ? '🟢 ඇඹිලිපිටිය දෙසට / පැමිණීම්:'
-      : (lang === 'en' ? '🟢 Towards Embilipitiya (Returns):' : '🟢 ඇඹිලිපිටිය දෙසට (To Embilipitiya):');
-    out.push(arrHdr);
-    arrivals.forEach(entry => out.push(formatBusCaptionEntry(entry, lang, opts)));
-    out.push('');
-  }
+    const fares = admState.fbSnapshotFares || [];
+    const r03Norm = getLiveFareAmount(fares, '3-1', 'කොළඹ', 'N') || '724.00';
+    const r03Semi = getLiveFareAmount(fares, '3-1', 'කොළඹ', 'S') || '1086.00';
+    const r122Norm = getLiveFareAmount(fares, '122/210', 'කොළඹ', 'N') || '793.00';
+    const r122Semi = getLiveFareAmount(fares, '122/210', 'කොළඹ', 'S') || '1190.00';
 
-  if (lang === 'si') {
-    out.push('✅ සම්පූර්ණ සජීවී කාලසටහන් සහ 2026 බස් ගාස්තු EMB BUSES වෙබ් පද්ධතියෙන් බලන්න.');
-  } else if (lang === 'en') {
-    out.push('✅ View full live schedules and 2026 bus fares anytime on the EMB BUSES portal.');
-  } else {
-    out.push('✅ සජීවී කාලසටහන් සහ 2026 ගාස්තු EMB BUSES වෙබ් පද්ධතියෙන් බලන්න | Check live schedules on EMB BUSES.');
-  }
-  out.push('#EMBBUSES #Embilipitiya #BusTimetable #SriLankaBus');
+    const r03Dep = entries.filter(e => e.bus?.category === 'route03' && e.bus?.direction === 'from_embilipitiya');
+    const r03Arr = entries.filter(e => e.bus?.category === 'route03' && e.bus?.direction === 'to_embilipitiya');
+    const r122Dep = entries.filter(e => e.bus?.category === 'route122' && e.bus?.direction === 'from_embilipitiya');
+    const r122Arr = entries.filter(e => e.bus?.category === 'route122' && e.bus?.direction === 'to_embilipitiya');
+    const expDep = entries.filter(e => e.bus?.category === 'expressway' && e.bus?.direction === 'from_embilipitiya');
+    const expArr = entries.filter(e => e.bus?.category === 'expressway' && e.bus?.direction === 'to_embilipitiya');
+    const r69List = entries.filter(e => e.bus?.category === 'route69');
+    const southList = entries.filter(e => e.bus?.category === 'southern');
+    const uvaList = entries.filter(e => e.bus?.category === 'uvawellassa');
+    const otherList = entries.filter(e => e.bus?.category === 'other');
 
-  textarea.value = out.join('\n').trim();
-  updateFbCharCount();
+    if (r03Dep.length > 0) {
+      out.push('ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළින් මාර්ග අංක 03 පරණ පාර ඔස්සේ කොළඹ දක්වා ගමන්ගන්නා බස් රථ කාලසටහන');
+      if (source === 'full' || routeFilter === 'route03') {
+        out.push('වැදගත්: සාමාන්‍ය මාර්ගය ඔස්සේ පිටකොටුව දක්වාම ගමන්ගන්නා මගියෙක්ට සහ පිටකොටුවෙන් බස් රථයට ගොඩවෙන මගියෙක්ට පරණ පාර ඔස්සේ ධාවනය වන බස් රථයක් තෝරාගැනීමෙන් කාලයත් මුදලත් දෙකම ඉතිරි කර ගත හැකි වේ.');
+        out.push('(X)ඇඹිලිපිටිය 03 කොළඹ(පරණ පාර)');
+        out.push('සම්පූර්ණ දුර ප්‍රමාණය:165kmක් පමණ');
+        out.push('සාමාන්‍ය ධාවන කාලය:පැය 4 මිනිත්තු 45ක් පමණ');
+        out.push('සම්පූර්ණ ගමන් ගාස්තුව');
+        out.push(`සාමාන්‍ය සේවා: රු.${r03Norm}`);
+        out.push(`අර්ධ සුඛෝපභෝගී සේවා: රු.${r03Semi}`);
+      }
+      r03Dep.forEach(e => out.push(formatFbRoute03Or122Line(e, opts, lang, false)));
+    }
+
+    if (r122Dep.length > 0) {
+      out.push('ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළින් මාර්ග අංක 122 අලුත් පාර ඔස්සේ කොළඹ දක්වා ගමන්ගන්නා බස් රථ කාලසටහන');
+      if (source === 'full' || routeFilter === 'route122') {
+        out.push('(X)ඇඹිලිපිටිය 122 කොළඹ(අලුත් පාර)');
+        out.push('සම්පූර්ණ දුර ප්‍රමාණය:175kmක් පමණ');
+        out.push('සාමාන්‍ය ධාවන කාලය:පැය 5 මිනිත්තු 15ක් පමණ');
+        out.push('සම්පූර්ණ ගමන් ගාස්තුව');
+        out.push(`සාමාන්‍ය සේවා: රු.${r122Norm}`);
+        out.push(`අර්ධ සුඛෝපභෝගී සේවා: රු.${r122Semi}`);
+      }
+      r122Dep.forEach(e => out.push(formatFbRoute03Or122Line(e, opts, lang, false)));
+    }
+
+    if (r03Arr.length > 0) {
+      const r03Bastian = r03Arr.filter(e => e.bus?.operator !== 'SLTB');
+      const r03Cbs = r03Arr.filter(e => e.bus?.operator === 'SLTB');
+      if (r03Bastian.length > 0) {
+        out.push('පිටකොටුව බැස්ටියන් මාවත අන්තර් පළාත් දුර ගමන් සේවා බස් නැවතුම්පොළින් මාර්ග අංක 03 පරණ පාර ඔස්සේ ඇඹිලිපිටිය දක්වා ගමන්ගන්නා බස් රථ කාලසටහන');
+        r03Bastian.forEach(e => out.push(formatFbRoute03Or122Line(e, opts, lang, true)));
+      }
+      if (r03Cbs.length > 0) {
+        out.push('පිටකොටුව මධ්‍යම බස් නැවතුම්පොළින් (CBS) මාර්ග අංක 03 පරණ පාර ඔස්සේ ඇඹිලිපිටිය දක්වා ගමන්ගන්නා බස් රථ කාලසටහන');
+        r03Cbs.forEach(e => out.push(formatFbRoute03Or122Line(e, opts, lang, true)));
+      }
+    }
+
+    if (r122Arr.length > 0) {
+      const r122OtherTown = r122Arr.filter(e =>
+        /මහරගම|නුගේගොඩින්|අපේක්ෂා/u.test(String(e.bus?.notes || ''))
+      );
+      const r122Cbs = r122Arr.filter(e => e.bus?.operator === 'SLTB' && !r122OtherTown.includes(e));
+      const r122Bastian = r122Arr.filter(e => e.bus?.operator !== 'SLTB' && !r122OtherTown.includes(e));
+      if (r122Bastian.length > 0) {
+        out.push('පිටකොටුව බැස්ටියන් මාවත අන්තර් පළාත් දුර ගමන් සේවා බස් නැවතුම්පොළින් මාර්ග අංක 122 අලුත් පාර ඔස්සේ ඇඹිලිපිටිය දක්වා ගමන්ගන්නා බස් රථ කාලසටහන');
+        r122Bastian.forEach(e => out.push(formatFbRoute03Or122Line(e, opts, lang, true)));
+      }
+      if (r122Cbs.length > 0) {
+        out.push('පිටකොටුව මධ්‍යම බස් නැවතුම්පොළින් (CBS) මාර්ග අංක 122 අලුත් පාර ඔස්සේ ඇඹිලිපිටිය දක්වා ගමන්ගන්නා බස් රථ කාලසටහන');
+        r122Cbs.forEach(e => out.push(formatFbRoute03Or122Line(e, opts, lang, true)));
+      }
+      if (r122OtherTown.length > 0) {
+        out.push('අලුත් පාරේ වෙනත් ප්‍රධාන නගරවල සිට ඇඹිලිපිටිය දක්වා ගමන්ගන්නා බස් රථ කාලසටහන');
+        r122OtherTown.forEach(e => out.push(formatFbRoute03Or122Line(e, opts, lang, true)));
+      }
+    }
+
+    if (expDep.length > 0 || expArr.length > 0) {
+      out.push('බරවකුඹුක හුවමාරුව හරහා ඇඹිලිපිටිය සිට දක්ෂිණ අධිවේගී මාර්ගය ඔස්සේ ධාවනයට යොදවා ඇති බස් රථ කාලසටහන');
+      if (expDep.length > 0) {
+        out.push('ඇඹිලිපිටියෙන් පිටත්වීමේ වේලාවන්');
+        expDep.forEach(e => out.push(formatFbExpresswayOutbound(e, opts, lang)));
+      }
+      if (expArr.length > 0) {
+        const fromColombo = [];
+        const fromKadawatha = [];
+        const fromKarapitiya = [];
+        const fromMakumbura = [];
+        expArr.forEach(e => {
+          const b = e.bus || {};
+          const viaNotesOrig = `${b.via || ''} ${b.notes || ''} ${b.origin || ''}`;
+          if (/කරාපිටියෙන්/u.test(b.origin || '') || /කරාපිටිය/u.test(b.origin || '')) {
+            fromKarapitiya.push(e);
+          } else if (/කඩවත/u.test(b.origin || '') || /කඩවතින්/u.test(viaNotesOrig)) {
+            fromKadawatha.push(e);
+          } else if (/කොළඹ/u.test(b.origin || '') || /පෑලියගොඩ|කඩුවෙල හුවමාරුව/u.test(b.via || '')) {
+            fromColombo.push(e);
+          } else {
+            fromMakumbura.push(e);
+          }
+        });
+        if (fromColombo.length > 0) {
+          out.push('කොළඹින් ඇඹිලිපිටිය දක්වා පිටත්වීමේ වේලාවන්');
+          fromColombo.forEach(e => out.push(formatFbExpresswayInbound(e, opts, lang, 'colombo')));
+        }
+        if (fromMakumbura.length > 0) {
+          out.push('මාකුඹුරෙන් ඇඹිලිපිටිය දක්වා පිටත්වීමේ වේලාවන්');
+          fromMakumbura.forEach(e => out.push(formatFbExpresswayInbound(e, opts, lang, 'makumbura')));
+        }
+        if (fromKadawatha.length > 0) {
+          out.push('කඩවතින් ඇඹිලිපිටිය දක්වා පිටත්වීමේ වේලාවන්');
+          fromKadawatha.forEach(e => out.push(formatFbExpresswayInbound(e, opts, lang, 'kadawatha')));
+        }
+        if (fromKarapitiya.length > 0) {
+          out.push('කරාපිටියෙන් ඇඹිලිපිටිය දක්වා පිටත්වීමේ වේලාවන්');
+          fromKarapitiya.forEach(e => out.push(formatFbExpresswayInbound(e, opts, lang, 'karapitiya')));
+        }
+      }
+      if (source === 'full' || routeFilter === 'expressway') {
+        const exGalle = getLiveFareAmount(fares, 'EX', 'ගාල්ල') || '1130.00';
+        const exMak = getLiveFareAmount(fares, 'EX', 'මාකුඹුර') || '1670.00';
+        const exKad = getLiveFareAmount(fares, 'EX', 'කඩවත') || '1830.00';
+        const exCol = getLiveFareAmount(fares, 'EX', 'ඇඹිලිපිටිය - කොළඹ') || '1850.00';
+        const exUda = getLiveFareAmount(fares, 'EX', 'උඩවලව') || '1960.00';
+        const exKol = getLiveFareAmount(fares, 'EX', 'කොලොන්න') || '2150.00';
+        out.push('සම්පූර්ණ ගමන් ගාස්තුව:');
+        out.push(`ඇඹිලිපිටිය-ගාල්ල/කරාපිටිය ${exGalle}`);
+        out.push(`ඇඹිලිපිටිය-මාකුඹුර ${exMak}`);
+        out.push(`ඇඹිලිපිටිය-කඩවත ${exKad}`);
+        out.push(`ඇඹිලිපිටිය-කොළඹ ${exCol}`);
+        out.push(`උඩවලව-කොළඹ ${exUda}`);
+        out.push(`කොලොන්න-කොළඹ ${exKol}`);
+        out.push('දෛනිකව ධාවනය වන බස් රථ සංඛ්‍යාව අනුව මෙම කාලසටහනෙහි සුළු වෙනස්කම් සිදු විය හැක.');
+        out.push('යම් බස් රථයක ආසන ධාරිතාව සම්පූර්ණ වූ පසු නියමිත වේලාවට කලින් වුවද ගමන් ආරම්භ කිරීම සිදු වේ.');
+        out.push('ආසන ධාරිතාව කොළඹින්ම සම්පූර්ණ වුවහොත් එම කොළඹ-ඇඹිලිපිටිය අධිවේගී මාර්ග බස් රථය මාකුඹුර අධිවේගී බස් නැවතුම්පොළට නොපැමිණේ.');
+        out.push('පවතින මාර්ග අවහිරතා හේතුවෙන් කොළඹ-ඇඹිලිපිටිය අධිවේගී මාර්ග බස් රථ හයිලෙවල් මාර්ගය ඔස්සේ ධාවනය නොවේ. පෑලියගොඩින් අධිවේගී මාර්ගයට පිවිස මාකුඹුර අධිවේගී බස් නැවතුම්පොළට පැමිණේ.');
+        out.push('සඳුදා දිනවල සහ දීර්ඝ සතිඅන්තයකට පසු එළඹෙන වැඩ කරන දිනයෙහි ඇඹිලිපිටිය සිට අලුයම ගමන් වාර සඳහා අධික මගී තදබදයක් පවතින බැවින් ඇතිවන අපහසුතා අවම කරගැනීමට පෙර දින උදෑසන අදාළ බස් රථයේ දුරකථන අංකයට අමතා ආසනයක් වෙන්කරවා ගැනීම උචිත වේ. ඒ සඳහා අමතර ගාස්තුවක් අය නොකෙරේ.');
+        out.push('ලංගම බස් රථවල ආසන sltb.eseat.lk හරහා වෙන්කරවා ගැනීමේදී රු. 110ක අමතර ගාස්තුවක් අය වේ.');
+      }
+    }
+
+    if (r69List.length > 0) {
+      out.push('ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළින් මාර්ග අංක 69 ඔස්සේ ගමන්ගන්නා කෑගල්ල/මහනුවර/මාතලේ/අනුරාධපුර/වව්නියා/යාපනය/ත්‍රිකුණාමලය දුර ගමන් සේවා බස් රථ කාලසටහන');
+      r69List.forEach(e => out.push(formatFbRegionalBlock(e, opts, lang)));
+      if (source === 'full' || routeFilter === 'route69') {
+        out.push('ඉහත දක්වා ඇති සාමාන්‍ය ගාස්තු බස් රථ අතරින් සබරගමුව පළාත් මාර්ගස්ථ මගී ප්‍රවාහන අධිකාරිය යටතේ ධාවනය වන ඇඹිලිපිටිය 69 කෑගල්ල පෞද්ගලික බස් රථවල ගාස්තු අවස්ථා ප්‍රමාණය වැඩි නිසා ගමන් ගාස්තුව අනෙකුත් සාමාන්‍ය ගාස්තු බස් රථවලට සාපේක්ෂව ඉහළ අගයකි.');
+      }
+    }
+    if (southList.length > 0) {
+      out.push('ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළින් දක්ෂිණ පුරවරයට ගමන්ගන්නා දුර ගමන් සේවා බස් රථ කාලසටහන');
+      southList.forEach(e => out.push(formatFbRegionalBlock(e, opts, lang)));
+    }
+    if (uvaList.length > 0) {
+      out.push('ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළින් ඌව වෙල්ලස්සට ගමන්ගන්නා දුර ගමන් සේවා බස් රථ කාලසටහන');
+      uvaList.forEach(e => out.push(formatFbRegionalBlock(e, opts, lang)));
+    }
+    if (otherList.length > 0) {
+      out.push('ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළින් ගමන්ගන්නා අනෙක් දුර ගමන් සේවා බස් රථ කාලසටහන');
+      otherList.forEach(e => out.push(formatFbRegionalBlock(e, opts, lang)));
+    }
+
+    if (opts.includeFares && fares.length > 0) {
+      const fareText = buildFbFaresText(fares, routeFilter);
+      if (fareText) {
+        out.push(fareText);
+      }
+    }
+
+    textarea.value = out.join('\n').trim();
+    updateFbCharCount();
+  } catch (err) {
+    console.error('buildFbCaption error:', err);
+    textarea.value = `Error generating caption: ${err.message || err}`;
+    updateFbCharCount();
+    showToast(err.message || 'Failed to build caption', 'danger');
+  }
 };
 
 window.updateFbCharCount = function() {
@@ -1534,3 +2160,212 @@ function initDesktopSinglishKeyboard() {
     resizeTimer = setTimeout(() => { syncAdminSinglish(); placeAdminTypingHelper(); }, 150);
   });
 }
+
+// ==========================================================================
+// WEB & DATA VERIFICATION CENTER
+// ==========================================================================
+let verifyLastIssues = [];
+let verifyIssueFilter = 'all';
+
+window.setVerifyIssueFilter = function(filter) {
+  verifyIssueFilter = filter;
+  document.querySelectorAll('[data-verify-filter]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-verify-filter') === filter);
+  });
+  renderVerifyIssues();
+};
+
+window.runPortalVerification = async function() {
+  admState.verifyHasRun = true;
+  const runBtn = document.getElementById('runPortalVerifyBtn');
+  const checklistEl = document.getElementById('verifyLiveChecklist');
+  const coverageEl = document.getElementById('verifyCoverageBody');
+  const issuesEl = document.getElementById('verifyIssuesList');
+  if (runBtn) runBtn.disabled = true;
+  if (checklistEl) checklistEl.innerHTML = '<li class="verify-check-idle">Running live checks across web portal, APIs &amp; SQLite...</li>';
+  if (issuesEl) issuesEl.innerHTML = '<div class="verify-check-idle">Inspecting all bus schedules, 2026 fares, and assets...</div>';
+
+  try {
+    const [verifyRes, indexRes, snapRes, faresRes] = await Promise.all([
+      fetch('api/verify_portal.php', { cache: 'no-store' }),
+      fetch('index.php', { cache: 'no-store' }),
+      fetch('api/buses.php?snapshot=1', { cache: 'no-store' }),
+      fetch('api/fares.php?limit=5', { cache: 'no-store' })
+    ]);
+
+    const verifyData = await verifyRes.json();
+    if (!verifyData.success) throw new Error(verifyData.error || 'Verification API failed');
+
+    const indexHtml = await indexRes.text();
+    const snapData = await snapRes.json();
+    const faresData = await faresRes.json();
+
+    const dbBuses = verifyData.counts?.buses ?? 0;
+    const dbFares = verifyData.counts?.fares ?? 0;
+    const pubBuses = Array.isArray(snapData?.buses) ? snapData.buses.length : -1;
+    const pubFares = Array.isArray(snapData?.fares) ? snapData.fares.length : -1;
+    const syncMatches = pubBuses === dbBuses && pubFares === dbFares;
+
+    const requiredIds = ['upcomingRoutesGrid', 'nextBusDetails', 'timetableContainer', 'faresSection', 'routeComparisonBanner'];
+    const domIdsPresent = indexRes.ok && requiredIds.every(id => indexHtml.includes(`id="${id}"`));
+    const assetsMissing = (verifyData.assetChecks || []).filter(a => !a.ok);
+
+    const liveChecks = [
+      {
+        label: 'SQLite Database Integrity (PRAGMA)',
+        ok: Boolean(verifyData.sqliteOk),
+        status: verifyData.sqliteOk ? 'OK' : String(verifyData.sqliteIntegrity || 'Failed')
+      },
+      {
+        label: 'Public Portal HTML (index.php) Core Widgets',
+        ok: domIdsPresent,
+        status: domIdsPresent ? `HTTP ${indexRes.status} • All Widgets Present` : 'Missing Expected Sections'
+      },
+      {
+        label: 'Admin DB vs Public Web Snapshot Sync',
+        ok: Boolean(snapData?.success && syncMatches),
+        status: syncMatches ? `${pubBuses} Buses • ${pubFares} Fares Synced` : `Mismatch (Web ${pubBuses}/${pubFares} vs DB ${dbBuses}/${dbFares})`
+      },
+      {
+        label: 'Public Fares API (api/fares.php)',
+        ok: Boolean(faresRes.ok && faresData?.success),
+        status: faresData?.success ? `HTTP ${faresRes.status} • Working` : 'API Error'
+      },
+      {
+        label: 'Static Web Assets & Fonts',
+        ok: assetsMissing.length === 0,
+        status: assetsMissing.length === 0
+          ? `${(verifyData.assetChecks || []).length}/${(verifyData.assetChecks || []).length} Verified`
+          : `Missing: ${assetsMissing.map(a => a.file).join(', ')}`
+      }
+    ];
+
+    if (checklistEl) {
+      checklistEl.innerHTML = liveChecks.map(c => `
+        <li>
+          <span class="verify-check-left">
+            <i class="fas ${c.ok ? 'fa-check-circle' : 'fa-times-circle'}" style="color:${c.ok ? '#10b981' : '#ef4444'}"></i>
+            <span>${escapeHtml(c.label)}</span>
+          </span>
+          <span class="verify-badge ${c.ok ? 'verify-badge-ok' : 'verify-badge-err'}">${escapeHtml(c.status)}</span>
+        </li>
+      `).join('');
+    }
+
+    const catLabels = {
+      route03: 'Route 03 (Old Rd)',
+      route122: 'Route 122 (New Rd)',
+      expressway: 'Southern Expressway',
+      route69: 'Route 69 (Kandy / North)',
+      southern: 'Southern Province',
+      uvawellassa: 'Uva Wellassa / East',
+      other: 'Other Long Distance'
+    };
+    const coverage = verifyData.categoryCoverage || {};
+    if (coverageEl) {
+      coverageEl.innerHTML = Object.entries(catLabels).map(([key, name]) => {
+        const row = coverage[key] || { from_embilipitiya: 0, to_embilipitiya: 0, total: 0 };
+        return `
+          <tr>
+            <td><strong>${escapeHtml(name)}</strong></td>
+            <td>${row.from_embilipitiya}</td>
+            <td>${row.to_embilipitiya}</td>
+            <td><strong>${row.total}</strong></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    const passedLiveCount = liveChecks.filter(c => c.ok).length;
+    const errorsCount = (verifyData.counts?.errors ?? 0) + liveChecks.filter(c => !c.ok).length;
+    const warningsCount = verifyData.counts?.warnings ?? 0;
+    const infoCount = verifyData.counts?.info ?? 0;
+
+    document.getElementById('verifyWebSyncVal').textContent = errorsCount === 0 ? 'SYNCED' : `${errorsCount} ISSUE${errorsCount === 1 ? '' : 'S'}`;
+    document.getElementById('verifyLastChecked').textContent = `Checked ${verifyData.checkedAt} • by ${verifyData.checkedBy}`;
+    document.getElementById('verifyPassedVal').textContent = `${passedLiveCount}/${liveChecks.length}`;
+    document.getElementById('verifyCountsSub').textContent = `${dbBuses} buses • ${dbFares} fares • ${verifyData.counts?.bookingBuses ?? 0} booking • ${verifyData.counts?.ads ?? 0} ads`;
+    document.getElementById('verifyWarnVal').textContent = String(warningsCount + infoCount);
+    document.getElementById('verifyErrVal').textContent = String(errorsCount);
+
+    verifyLastIssues = Array.isArray(verifyData.issues) ? verifyData.issues : [];
+    document.getElementById('vCntAll').textContent = String(verifyLastIssues.length);
+    document.getElementById('vCntErr').textContent = String(verifyLastIssues.filter(i => i.severity === 'error').length);
+    document.getElementById('vCntWarn').textContent = String(verifyLastIssues.filter(i => i.severity === 'warning').length);
+    document.getElementById('vCntInfo').textContent = String(verifyLastIssues.filter(i => i.severity === 'info').length);
+
+    renderVerifyIssues();
+    showToast(errorsCount === 0 ? 'Web portal & data verification completed' : `Verification found ${errorsCount} error(s)`, errorsCount === 0 ? 'success' : 'warning');
+  } catch (err) {
+    showToast(err.message, 'danger');
+    if (checklistEl) checklistEl.innerHTML = `<li class="verify-check-idle">${escapeHtml(err.message)}</li>`;
+  } finally {
+    if (runBtn) runBtn.disabled = false;
+  }
+};
+
+function renderVerifyIssues() {
+  const listEl = document.getElementById('verifyIssuesList');
+  if (!listEl) return;
+
+  const filtered = verifyIssueFilter === 'all'
+    ? verifyLastIssues
+    : verifyLastIssues.filter(i => i.severity === verifyIssueFilter);
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = `<div class="verify-check-idle"><i class="fas fa-check-circle" style="color:#10b981"></i> No ${verifyIssueFilter === 'all' ? '' : `${escapeHtml(verifyIssueFilter)} `}issues detected. All checked records look healthy!</div>`;
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(issue => {
+    const badgeCls = issue.severity === 'error'
+      ? 'verify-badge-err'
+      : (issue.severity === 'warning' ? 'verify-badge-warn' : 'verify-badge-ok');
+    const sevLabel = issue.severity === 'error' ? 'ERROR' : (issue.severity === 'warning' ? 'WARNING' : 'INFO');
+    let actionBtn = '';
+    if (issue.type === 'bus' && issue.id) {
+      actionBtn = `<button type="button" class="glass-btn glass-btn-sm" onclick="verifyEditBus(${issue.id})"><i class="fas fa-edit"></i> Edit Bus #${issue.id}</button>`;
+    } else if (issue.type === 'fare' && issue.record) {
+      const idx = verifyLastIssues.indexOf(issue);
+      actionBtn = `<button type="button" class="glass-btn glass-btn-sm" onclick="verifyEditFare(${idx})"><i class="fas fa-edit"></i> Edit Fare #${issue.id}</button>`;
+    } else if (issue.type === 'ad') {
+      actionBtn = `<button type="button" class="glass-btn glass-btn-sm" onclick="switchAdminTab('ads')"><i class="fas fa-rectangle-ad"></i> Open Ads Manager</button>`;
+    }
+    return `
+      <div class="verify-issue-row">
+        <div class="verify-issue-main">
+          <div class="verify-issue-title">
+            <span class="verify-badge ${badgeCls}">${sevLabel}</span>
+            <span>${escapeHtml(issue.title || '')}</span>
+          </div>
+          <div class="verify-issue-detail">${escapeHtml(issue.detail || '')}</div>
+        </div>
+        <div>${actionBtn}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+window.verifyEditBus = async function(id) {
+  try {
+    const res = await fetch(`api/buses.php?id=${encodeURIComponent(id)}`, { cache: 'no-store' });
+    const data = await res.json();
+    if (!data.success || !data.bus) throw new Error(data.error || 'Bus record not found');
+    const existingIdx = admState.busItems.findIndex(b => b.id === data.bus.id);
+    if (existingIdx >= 0) admState.busItems[existingIdx] = data.bus;
+    else admState.busItems.push(data.bus);
+    openBusModal(data.bus.id);
+  } catch (err) {
+    showToast(err.message, 'danger');
+  }
+};
+
+window.verifyEditFare = function(issueIndex) {
+  const issue = verifyLastIssues[issueIndex];
+  const item = issue?.record;
+  if (!item) return;
+  const existingIdx = admState.fareItems.findIndex(f => f.id === item.id);
+  if (existingIdx >= 0) admState.fareItems[existingIdx] = item;
+  else admState.fareItems.push(item);
+  openFareModal(item.id);
+};

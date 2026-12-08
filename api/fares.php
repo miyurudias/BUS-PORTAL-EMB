@@ -4,6 +4,13 @@
 require_once dirname(__DIR__) . '/includes/auth.php';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+if (!isSqliteAvailable()) {
+    if ($method === 'GET') {
+        require_once dirname(__DIR__) . '/includes/seed_fallback.php';
+        fallbackHandleFaresGet();
+    }
+    jsonResponse(['success' => false, 'error' => 'SQLite PDO driver (pdo_sqlite) is not enabled in PHP. Start the server using start_server.bat.'], 503);
+}
 $pdo = getDb();
 
 function formatFareRow(array $row): array

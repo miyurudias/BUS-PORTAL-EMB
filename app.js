@@ -416,6 +416,15 @@ function initClock() {
   setInterval(update, 1000);
 }
 
+async function parseJsonResponse(res) {
+  const raw = await res.text();
+  try {
+    return JSON.parse(raw);
+  } catch (_) {
+    throw new Error(res.ok ? 'Server returned an invalid response.' : `Server error (${res.status})`);
+  }
+}
+
 // Fetch Buses & Summary from PHP/SQLite API
 async function fetchBuses(showLoader = true) {
   const requestId = ++latestBusRequest;
@@ -463,7 +472,7 @@ async function fetchBuses(showLoader = true) {
   try {
     const res = await fetch(`api/buses.php?${params.toString()}`, { cache: 'no-store' });
     state.apiOnline = res.headers.get('X-Offline-Cache') !== 'true';
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (requestId !== latestBusRequest) return;
     if (!data.success) {
       throw new Error(data.error || 'Failed to load bus schedules');
@@ -510,25 +519,45 @@ async function fetchBuses(showLoader = true) {
 function renderUpcomingRoutes(upcomingByRoute) {
   const t = UI_TRANSLATIONS[state.lang];
   const slots = [
-    { key: 'route03', timeId: 'upRoute03Time', descId: 'upRoute03Desc' },
-    { key: 'route122', timeId: 'upRoute122Time', descId: 'upRoute122Desc' },
-    { key: 'expressway', timeId: 'upExTime', descId: 'upExDesc' },
-    { key: 'route69', timeId: 'upR69Time', descId: 'upR69Desc' }
+    { key: 'route03', timeId: 'upRoute03Time', busId: 'upRoute03Bus', descId: 'upRoute03Desc' },
+    { key: 'route122', timeId: 'upRoute122Time', busId: 'upRoute122Bus', descId: 'upRoute122Desc' },
+    { key: 'expressway', timeId: 'upExTime', busId: 'upExBus', descId: 'upExDesc' },
+    { key: 'route69', timeId: 'upR69Time', busId: 'upR69Bus', descId: 'upR69Desc' }
   ];
 
-  slots.forEach(({ key, timeId, descId }) => {
+  slots.forEach(({ key, timeId, busId, descId }) => {
     const entry = upcomingByRoute ? upcomingByRoute[key] : null;
+    const busEl = document.getElementById(busId);
+    const descEl = document.getElementById(descId);
     if (!entry || !entry.bus) {
       setText(timeId, '--:--');
-      setText(descId, t.noBusScheduled);
+      if (busEl) {
+        busEl.textContent = '—';
+        busEl.removeAttribute('title');
+      }
+      if (descEl) {
+        descEl.textContent = t.noBusScheduled;
+        descEl.removeAttribute('title');
+      }
       return;
     }
     const bus = entry.bus;
+    const busName = translateDynamicText(bus.busName || bus.operator || '', state.lang);
+    const busNo = bus.busNumber && bus.busNumber !== '-' ? String(bus.busNumber).trim() : '';
+    const busLabel = busNo ? `${busName} • ${busNo}` : (busName || '—');
     const dest = translateDynamicText(bus.destination || '', state.lang);
     const svc = translateDynamicText(bus.serviceType || bus.operator || '', state.lang);
+    const descLabel = `${dest}${svc ? ` • ${svc}` : ''}`;
     const tomorrowSuffix = entry.isTomorrow ? ` ${t.nextBusTomorrow}` : '';
     setText(timeId, `${bus.time}${tomorrowSuffix}`);
-    setText(descId, `${dest}${svc ? ` • ${svc}` : ''}`);
+    if (busEl) {
+      busEl.textContent = busLabel;
+      busEl.title = busLabel;
+    }
+    if (descEl) {
+      descEl.textContent = descLabel;
+      descEl.title = descLabel;
+    }
   });
 }
 
@@ -556,8 +585,11 @@ function renderNextBus(nextBusData) {
   const bus = nextBusData.bus;
   const dest = translateDynamicText(bus.destination, state.lang);
   const busName = translateDynamicText(bus.busName || bus.operator, state.lang);
+  const rawBusNo = String(bus.busNumber || '').trim();
+  const busNo = (rawBusNo && rawBusNo !== '-') ? ` • ${rawBusNo}` : '';
+  const routeBadge = bus.route ? ` (${bus.route})` : '';
   nextBusTimeEl.textContent = `${bus.time} ${nextBusData.isTomorrow ? t.nextBusTomorrow : ''}`.trim();
-  nextBusDetailsEl.innerHTML = `<strong>${escapeHtml(dest)}</strong> - ${escapeHtml(busName)} (${escapeHtml(bus.route || '')})`;
+  nextBusDetailsEl.innerHTML = `<strong>${escapeHtml(dest)}</strong> - ${escapeHtml(busName)}${escapeHtml(busNo)}${escapeHtml(routeBadge)}`;
 }
 
 // Render Paginated Bus Content
@@ -755,20 +787,22 @@ function renderBusCard(bus) {
   const via = translateDynamicText(bus.via, state.lang);
   const notes = translateDynamicText(bus.notes, state.lang);
 
+  const routeText = bus.route || (isEn ? 'Route' : 'මාර්ගය');
+
   return `
     <article class="bus-card bus-strip" id="card-${bus.id}">
       <div class="strip-time-col">
         <span class="strip-time-caption">${isEn ? 'TIME' : 'වේලාව'}</span>
         <span class="dep-time">${escapeHtml(bus.time)}</span>
-        <span class="route-pill"><i class="fas fa-route" aria-hidden="true"></i>${escapeHtml(bus.route || (isEn ? 'Route' : 'මාර්ගය'))}</span>
+        <span class="route-pill" title="${escapeHtml(routeText)}"><i class="fas fa-route" aria-hidden="true"></i><span class="route-pill-text">${escapeHtml(routeText)}</span></span>
       </div>
 
       <div class="strip-main-col">
         <div class="strip-top-line">
-          <span class="bus-destination">${escapeHtml(destination)}</span>
+          <span class="bus-destination" title="${escapeHtml(destination)}">${escapeHtml(destination)}</span>
           <span class="strip-dir-tag">${directionIcon}</span>
         </div>
-        <div class="strip-meta-line"><i class="fas fa-bus strip-bus-icon" aria-hidden="true"></i><span class="strip-bus-name"><strong>${escapeHtml(busName)}</strong></span></div>
+        <div class="strip-meta-line"><i class="fas fa-bus strip-bus-icon" aria-hidden="true"></i><span class="strip-bus-name" title="${escapeHtml(busName)}"><strong>${escapeHtml(busName)}</strong></span></div>
       </div>
 
       <div class="strip-right-col">
@@ -895,7 +929,7 @@ async function fetchFares() {
   try {
     const res = await fetch(`api/fares.php?${params.toString()}`, { cache: 'no-store' });
     state.apiOnline = res.headers.get('X-Offline-Cache') !== 'true';
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (!data.success) throw new Error(data.error || 'Failed to load fares');
 
     state.lastFaresPayload = data;
@@ -989,7 +1023,7 @@ async function loadCalculatorFares() {
   try {
     const res = await fetch('api/fares.php?action=calculator', { cache: 'no-store' });
     state.apiOnline = res.headers.get('X-Offline-Cache') !== 'true';
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (data.success && Array.isArray(data.items)) {
       state.calculatorFares = data.items;
       initFareCalculator();
@@ -1470,8 +1504,40 @@ function syncTabButtonsActive() {
   });
 }
 
-// Sidebar Top Logo Home Action
+// Logo Home Action: Restore clean Home Page in web & mobile view
 window.goHome = function() {
+  document.body.classList.remove('desktop-compare', 'mobile-buses', 'mobile-compare');
+  const compBanner = document.getElementById('routeComparisonBanner');
+  if (compBanner && !compBanner.classList.contains('is-collapsed') && typeof window.toggleComparisonBanner === 'function') {
+    window.toggleComparisonBanner();
+  }
+
+  state.searchQuery = '';
+  state.routeExact = '';
+  state.directionFilter = 'all';
+  state.serviceFilter = 'all';
+  state.operatorFilter = 'all';
+  state.sortBy = 'time';
+
+  const sInput = document.getElementById('searchInput');
+  if (sInput) sInput.value = '';
+  const dSelect = document.getElementById('directionFilterSelect');
+  if (dSelect) dSelect.value = 'all';
+  const sSelect = document.getElementById('serviceFilterSelect');
+  if (sSelect) sSelect.value = 'all';
+  const oSelect = document.getElementById('operatorFilterSelect');
+  if (oSelect) oSelect.value = 'all';
+  const sortSelect = document.getElementById('sortSelect');
+  if (sortSelect) sortSelect.value = 'time';
+  document.querySelectorAll('.time-chip-btn').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('[data-direction]').forEach(btn => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.direction === 'all'));
+  });
+
+  if (window.innerWidth <= 768 && typeof window.setMobileHome === 'function') {
+    window.setMobileHome(true);
+  }
+
   quickSelectTab('all');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };

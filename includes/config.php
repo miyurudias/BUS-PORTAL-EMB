@@ -3,10 +3,39 @@
 
 date_default_timezone_set('Asia/Colombo');
 
+if (!function_exists('mb_strtolower')) {
+    function mb_strtolower(string $string, ?string $encoding = null): string
+    {
+        return strtolower($string);
+    }
+}
+
 define('APP_ROOT', dirname(__DIR__));
 define('DB_DIR', APP_ROOT . DIRECTORY_SEPARATOR . 'database');
 define('DB_PATH', DB_DIR . DIRECTORY_SEPARATOR . 'bus_portal.sqlite');
 define('APP_NAME', 'EMB BUSES | ඇඹිලිපිටිය බස් සේවා ද්වාරය');
+
+function isApiRequest(): bool
+{
+    $script = str_replace('\\', '/', (string)($_SERVER['SCRIPT_FILENAME'] ?? $_SERVER['SCRIPT_NAME'] ?? ''));
+    return str_contains($script, '/api/');
+}
+
+if (PHP_SAPI !== 'cli' && isApiRequest()) {
+    ini_set('display_errors', '0');
+    set_exception_handler(static function (Throwable $e): void {
+        if (!headers_sent()) {
+            http_response_code(500);
+            header('Content-Type: application/json; charset=utf-8');
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        }
+        echo json_encode([
+            'success' => false,
+            'error' => $e->getMessage(),
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    });
+}
 
 /**
  * Send a JSON response and terminate execution.

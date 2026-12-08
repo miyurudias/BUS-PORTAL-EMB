@@ -42,8 +42,8 @@ $csrfToken = getCsrfToken();
   <title>සේවක පිවිසුම | Staff Login - EMB BUSES</title>
   <script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}</script>
   <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="styles.css?v=ui66">
-  <link rel="stylesheet" href="revamp.css?v=11">
+  <link rel="stylesheet" href="styles.css?v=ui68">
+  <link rel="stylesheet" href="revamp.css?v=21">
   <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 </head>
@@ -92,7 +92,7 @@ $csrfToken = getCsrfToken();
 
         <div class="form-group">
           <label for="username" id="lblUsername"><i class="fas fa-user"></i> පරිශීලක නාමය (Username)</label>
-          <input type="text" id="username" name="username" autocomplete="username" value="<?php echo h($usernameValue); ?>" placeholder="employee / admin" required autofocus>
+          <input type="text" id="username" name="username" autocomplete="username" value="<?php echo h($usernameValue); ?>" placeholder="username" required autofocus>
         </div>
 
         <div class="form-group">

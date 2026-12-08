@@ -4,13 +4,14 @@
 [data-theme="dark"] { --bg-dark:#14111a; --glass-bg:#201c28; --glass-bg-hover:#2d2738; --glass-border:#40364d; --text-main:#f5f1fb; --text-muted:#c4bbcf; --text-dim:#aea3b9; }
 body { background:var(--bg-dark); }
 :focus-visible { outline:3px solid #a879ff !important; outline-offset:3px; }
-.journey-hero { position:relative; isolation:isolate; min-height:230px; display:flex; align-items:center; overflow:hidden; border-radius:22px; background:#e5d6f5 url('assets/images/station-hero.jpg') center 52% / cover; margin:0 0 1rem; }
-.journey-hero::before { content:''; position:absolute; z-index:-1; inset:0; background:linear-gradient(90deg,rgba(248,244,255,.98) 0%,rgba(248,244,255,.9) 30%,rgba(248,244,255,.16) 75%); }
+.journey-hero { position:relative; isolation:isolate; min-height:240px; display:flex; align-items:center; overflow:hidden; border-radius:22px; background:#e5d6f5 url('assets/images/station-hero.jpg') 66% 70% / cover no-repeat; margin:0 0 1rem; }
+@media (min-width:769px) { .journey-hero { min-height:clamp(330px, 25vw, 390px); background-position:center 70%; } .journey-hero-copy { width:min(44%, 490px); } }
+.journey-hero::before { content:''; position:absolute; z-index:-1; inset:0; background:linear-gradient(90deg,rgba(248,244,255,.97) 0%,rgba(248,244,255,.86) 34%,rgba(248,244,255,0) 56%); }
 .journey-hero-copy { width:min(53%, 580px); padding:clamp(1.25rem,3vw,2.7rem); color:#24153a; }
 .journey-eyebrow { display:block; color:#6d28d9; font-size:.73rem; font-weight:800; letter-spacing:.1em; margin-bottom:.6rem; }
 .journey-hero h2 { font-size:clamp(1.8rem,3vw,3rem); letter-spacing:-.045em; line-height:1.12; margin:0 0 .6rem; font-weight:800; }
 .journey-hero p { max-width:31rem; margin:0; line-height:1.5; color:#51455e; }
-[data-theme="dark"] .journey-hero::before { background:linear-gradient(90deg,rgba(28,20,39,.98),rgba(28,20,39,.85) 35%,rgba(28,20,39,.08) 85%); }
+[data-theme="dark"] .journey-hero::before { background:linear-gradient(90deg,rgba(28,20,39,.97) 0%,rgba(28,20,39,.84) 34%,rgba(28,20,39,0) 58%); }
 [data-theme="dark"] .journey-hero-copy { color:#fff; }
 [data-theme="dark"] .journey-hero p { color:#e0d6e9; }
 [data-theme="dark"] .journey-eyebrow { color:#c5a1ff; }
@@ -323,3 +324,119 @@ body[data-public-tab="fares"] [data-ad-slot="home_top"] { display:none; }
 }
 .ad-row .admin-row-action-btn { flex:0 0 auto; }
 #adMessage:not(:empty) { padding:.65rem .85rem; border-radius:10px; background:var(--glass-bg-hover); color:var(--text-main); }
+
+/* Highway bus logo sizing & clickable header logo */
+button.brand-icon-box { cursor:pointer; padding:0; font-family:inherit; }
+button.brand-icon-box:hover { transform:scale(1.06); border-color:var(--theme-primary); }
+.glass-header-compact .brand-icon-box { width:48px; height:48px; flex:0 0 48px; }
+.passenger-portal .sidebar-top-logo { width:48px !important; height:48px !important; flex:0 0 48px !important; padding:2px; }
+.auth-logo { width:72px; height:72px; }
+@media (max-width:768px) {
+  .glass-header-compact .brand-icon-box { width:46px; height:46px; flex:0 0 46px; }
+}
+
+/* 4 upcoming route cards: bus name + number & emblem centered inside circle */
+.upcoming-route-card::after { right:-.15rem; bottom:-.3rem; width:5.8rem; height:5.8rem; }
+.passenger-portal .up-route-emblem { right:-.15rem; bottom:-.3rem; top:auto; left:auto; width:5.8rem; height:5.8rem; display:flex; align-items:center; justify-content:center; font-size:clamp(2.6rem, 3.6vw, 3.25rem); opacity:.16; transform:rotate(-8deg); pointer-events:none; }
+.up-route-name, .up-route-bus, .up-route-dest { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.up-route-bus { position:relative; z-index:1; max-width:80%; font-size:.78rem; font-weight:700; color:var(--theme-primary); }
+.up-route-dest { max-width:80%; }
+@media (max-width:768px) {
+  .upcoming-route-card::after { right:-.1rem; bottom:-.2rem; width:4.6rem; height:4.6rem; }
+  .passenger-portal .up-route-emblem { right:-.1rem; bottom:-.2rem; width:4.6rem; height:4.6rem; font-size:2.25rem; opacity:.15; }
+  .up-route-bus { max-width:86%; font-size:.7rem; }
+  .up-route-dest { max-width:86%; }
+}
+
+/* Mobile header: keep clock & hamburger inline in front of EMB BUSES */
+@media (max-width:768px) {
+  .passenger-portal .glass-header.glass-header-compact { flex-wrap:nowrap; align-items:center; justify-content:space-between; gap:.45rem; padding:.6rem .75rem; }
+  .passenger-portal .glass-header-compact .brand-wrapper { flex:1 1 auto; min-width:0; gap:.55rem; }
+  .passenger-portal .glass-header-compact .brand-wrapper > div { min-width:0; flex:1; }
+  .passenger-portal .glass-header-compact .brand-title { font-size:1.05rem; line-height:1.15; white-space:nowrap; }
+  .passenger-portal .glass-header-compact .brand-subtitle-mobile { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .passenger-portal .glass-header-compact .header-actions { flex-wrap:nowrap; flex-shrink:0; align-items:center; gap:.38rem; }
+  .passenger-portal .glass-header-compact .clock-widget { padding:.3rem .5rem; gap:.35rem; }
+}
+@media (max-width:400px) {
+  .passenger-portal .glass-header-compact .clock-badge { display:none; }
+}
+
+/* Prevent card text, route pills & badges from overflowing; truncate cleanly with ellipsis */
+.passenger-portal .direction-column,
+.passenger-portal .bus-subgrid,
+.passenger-portal .bus-grid { min-width:0; }
+.passenger-portal .bus-card.bus-strip { min-width:0; max-width:100%; grid-template-columns:82px minmax(0, 1fr); }
+.passenger-portal .bus-card.bus-strip .strip-time-col { width:100%; max-width:100%; min-width:0; overflow:hidden; box-sizing:border-box; padding:.4rem .32rem; }
+.passenger-portal .strip-time-col .route-pill { max-width:100%; min-width:0; overflow:hidden; padding:.16rem .35rem; gap:.22rem; }
+.passenger-portal .strip-time-col .route-pill i { flex:0 0 auto; }
+.passenger-portal .strip-time-col .route-pill-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.passenger-portal .bus-card.bus-strip .strip-main-col { min-width:0; max-width:100%; overflow:hidden; }
+.passenger-portal .bus-card .strip-top-line { display:flex; align-items:center; flex-wrap:nowrap; gap:.4rem; min-width:0; max-width:100%; }
+.passenger-portal .bus-card .bus-destination { flex:1 1 auto; min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; overflow-wrap:normal; }
+.passenger-portal .bus-card .strip-dir-tag { flex:0 0 auto; white-space:nowrap; }
+.passenger-portal .bus-card .strip-meta-line { display:flex; align-items:center; flex-wrap:nowrap; gap:.38rem; min-width:0; max-width:100%; }
+.passenger-portal .bus-card .strip-bus-name { flex:1 1 auto; min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; overflow-wrap:normal; }
+.passenger-portal .bus-card.bus-strip .strip-right-col { min-width:0; max-width:100%; }
+.passenger-portal .bus-card .badge-group { min-width:0; max-width:100%; flex-wrap:wrap; }
+.passenger-portal .bus-card .badge { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* Admin Panel: freeze Actions column on horizontal scroll */
+.admin-portal .admin-table th:last-child,
+.admin-portal .admin-table td:last-child {
+  position:sticky;
+  right:0;
+  z-index:2;
+  background:var(--glass-bg);
+  box-shadow:-6px 0 14px rgba(15, 10, 30, .12);
+}
+.admin-portal .admin-table thead th:last-child {
+  z-index:4;
+  background:var(--glass-bg-hover);
+}
+.admin-portal .admin-table tbody tr:hover td:last-child {
+  background:var(--glass-bg-hover);
+}
+[data-theme="dark"] .admin-portal .admin-table th:last-child,
+[data-theme="dark"] .admin-portal .admin-table td:last-child {
+  box-shadow:-8px 0 16px rgba(0, 0, 0, .45);
+}
+
+/* Admin Portal: Web & Data Verification Center */
+.verify-subtitle { margin:0; font-size:.86rem; color:var(--text-muted); }
+.verify-summary-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.85rem; margin-bottom:1.15rem; }
+.verify-stat-card { padding:.9rem 1rem; border-radius:14px; border:1px solid var(--glass-border); background:var(--glass-bg-hover); display:flex; flex-direction:column; gap:.25rem; }
+.verify-stat-label { font-size:.76rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.04em; }
+.verify-stat-val { font-size:1.55rem; font-weight:800; color:var(--text-main); line-height:1.15; }
+.verify-stat-card small { font-size:.75rem; color:var(--text-muted); }
+.verify-stat-ok .verify-stat-val { color:#10b981; }
+.verify-stat-warn .verify-stat-val { color:#f59e0b; }
+.verify-stat-err .verify-stat-val { color:#ef4444; }
+.verify-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; margin-bottom:1.25rem; }
+.verify-box { padding:1rem; border-radius:14px; border:1px solid var(--glass-border); background:var(--glass-bg); min-width:0; }
+.verify-box h3 { margin:0 0 .75rem; font-size:.96rem; display:flex; align-items:center; gap:.5rem; }
+.verify-checklist { list-style:none; margin:0; padding:0; display:grid; gap:.5rem; }
+.verify-checklist li { display:flex; align-items:center; justify-content:space-between; gap:.6rem; padding:.5rem .7rem; border-radius:10px; background:var(--glass-bg-hover); font-size:.84rem; }
+.verify-check-left { display:flex; align-items:center; gap:.5rem; min-width:0; }
+.verify-badge { padding:.18rem .52rem; border-radius:999px; font-size:.72rem; font-weight:700; white-space:nowrap; }
+.verify-badge-ok { background:rgba(16,185,129,.16); color:#10b981; }
+.verify-badge-warn { background:rgba(245,158,11,.18); color:#d97706; }
+.verify-badge-err { background:rgba(239,68,68,.16); color:#ef4444; }
+.verify-compact-table th, .verify-compact-table td { padding:.5rem .6rem; font-size:.83rem; }
+.verify-issues-header { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; margin-bottom:.75rem; }
+.verify-issues-header h3 { margin:0; font-size:.98rem; display:flex; align-items:center; gap:.45rem; }
+.verify-filter-pills { display:flex; gap:.4rem; flex-wrap:wrap; }
+.verify-filter-pills .glass-btn.active { background:var(--theme-solid); color:#fff; border-color:transparent; }
+.verify-issues-list { display:grid; gap:.55rem; max-height:460px; overflow-y:auto; padding-right:.2rem; }
+.verify-issue-row { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.7rem .9rem; border-radius:12px; border:1px solid var(--glass-border); background:var(--glass-bg); }
+.verify-issue-main { min-width:0; display:flex; flex-direction:column; gap:.2rem; }
+.verify-issue-title { font-weight:700; font-size:.88rem; display:flex; align-items:center; gap:.45rem; flex-wrap:wrap; }
+.verify-issue-detail { font-size:.8rem; color:var(--text-muted); }
+.verify-check-idle { padding:.75rem; color:var(--text-muted); font-size:.85rem; text-align:center; }
+@media (max-width:900px) {
+  .verify-summary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .verify-columns { grid-template-columns:1fr; }
+}
+@media (max-width:540px) {
+  .verify-issue-row { flex-direction:column; align-items:flex-start; }
+}

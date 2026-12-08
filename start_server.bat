@@ -26,6 +26,17 @@ pause
 exit /b 1
 
 :found_php
+"%PHP_BIN%" -r "exit(extension_loaded('pdo_sqlite') ? 0 : 1);" >nul 2>nul
+if not %errorlevel%==0 (
+    for %%F in ("%PHP_BIN%") do set "PHP_DIR=%%~dpF"
+    if exist "%PHP_DIR%ext\php_pdo_sqlite.dll" (
+        set "PHP_ARGS=-d extension_dir=%PHP_DIR%ext -d extension=pdo_sqlite -d extension=sqlite3 -d extension=mbstring"
+    )
+)
+
 echo Starting Embilipitiya Bus Portal on http://localhost:8000 ...
+for /f "tokens=2 delims=:" %%A in ('ipconfig ^| findstr /R /C:"IPv4 Address"') do (
+    for /f "tokens=*" %%B in ("%%A") do echo Mobile / LAN URL: http://%%B:8000
+)
 echo Press Ctrl+C to stop the server.
-"%PHP_BIN%" %PHP_ARGS% -S localhost:8000 -t "%~dp0"
+"%PHP_BIN%" %PHP_ARGS% -S 0.0.0.0:8000 -t "%~dp0"

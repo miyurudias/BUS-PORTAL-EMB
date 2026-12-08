@@ -26,9 +26,9 @@ $loggedUser = currentUser();
   <link rel="stylesheet" href="assets/vendor/singlish-to-sinhala-1.3.5/sinhala-toggle.css">
 
   <!-- Custom Solid Purple Light/Dark Styles -->
-  <link rel="stylesheet" href="styles.css?v=ui67">
+  <link rel="stylesheet" href="styles.css?v=ui68">
 
-  <link rel="stylesheet" href="revamp.css?v=18">
+  <link rel="stylesheet" href="revamp.css?v=21">
 
   <!-- PWA & Mobile Web App Meta -->
   <link rel="manifest" href="manifest.json">
@@ -62,7 +62,7 @@ $loggedUser = currentUser();
       </button>
       <div class="sidebar-brand-copy">
         <strong id="sidebarBrandTitle">EMB BUSES</strong>
-        <span class="sidebar-brand-location" id="sidebarBrandSubtitle"><i class="fas fa-map-marker-alt" aria-hidden="true"></i><span id="sidebarBrandSubtitleText">ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ</span></span>
+        <span class="sidebar-brand-location" id="sidebarBrandSubtitle"><span id="sidebarBrandSubtitleText">ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ</span></span>
       </div>
     </div>
 
@@ -149,13 +149,12 @@ $loggedUser = currentUser();
       <!-- Clean Compact Top Header -->
       <header class="glass-header glass-header-compact">
         <div class="brand-wrapper">
-          <div class="brand-icon-box">
+          <button type="button" class="brand-icon-box" id="headerHomeBtn" onclick="goHome()" title="මුල් පිටුව / Home (EMB BUSES)" aria-label="Go to home page">
             <img src="icons/logo.svg" alt="EMB BUSES Logo" class="brand-svg-logo">
-          </div>
+          </button>
           <div>
             <h1 class="brand-title" id="brandTitle">EMB BUSES</h1>
             <div class="brand-subtitle" id="brandSubtitle">
-              <i class="fas fa-map-marker-alt" style="color: #f87171;"></i>
               <span class="brand-subtitle-full" id="brandSubtitleFull">ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ • නියමිත කාලසටහන සහ ගාස්තු</span>
               <span class="brand-subtitle-mobile" id="brandSubtitleMobile">ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ</span>
             </div>
@@ -252,6 +251,7 @@ $loggedUser = currentUser();
           </div>
           <div class="up-route-time" id="upRoute03Time">--:--</div>
           <div class="up-route-path" aria-hidden="true"><span>EMB</span><span class="up-route-path-line"><i class="fas fa-bus"></i></span><i class="fas fa-location-dot"></i></div>
+          <div class="up-route-bus" id="upRoute03Bus">...</div>
           <div class="up-route-dest" id="upRoute03Desc">...</div>
         </button>
 
@@ -263,6 +263,7 @@ $loggedUser = currentUser();
           </div>
           <div class="up-route-time" id="upRoute122Time">--:--</div>
           <div class="up-route-path" aria-hidden="true"><span>EMB</span><span class="up-route-path-line"><i class="fas fa-bus"></i></span><i class="fas fa-location-dot"></i></div>
+          <div class="up-route-bus" id="upRoute122Bus">...</div>
           <div class="up-route-dest" id="upRoute122Desc">...</div>
         </button>
 
@@ -274,6 +275,7 @@ $loggedUser = currentUser();
           </div>
           <div class="up-route-time" id="upExTime">--:--</div>
           <div class="up-route-path" aria-hidden="true"><span>EMB</span><span class="up-route-path-line"><i class="fas fa-bus"></i></span><i class="fas fa-location-dot"></i></div>
+          <div class="up-route-bus" id="upExBus">...</div>
           <div class="up-route-dest" id="upExDesc">...</div>
         </button>
 
@@ -285,6 +287,7 @@ $loggedUser = currentUser();
           </div>
           <div class="up-route-time" id="upR69Time">--:--</div>
           <div class="up-route-path" aria-hidden="true"><span>EMB</span><span class="up-route-path-line"><i class="fas fa-bus"></i></span><i class="fas fa-location-dot"></i></div>
+          <div class="up-route-bus" id="upR69Bus">...</div>
           <div class="up-route-dest" id="upR69Desc">...</div>
         </button>
       </section>
@@ -712,9 +715,9 @@ $loggedUser = currentUser();
   <script src="assets/vendor/singlish-to-sinhala-1.3.5/singlish-to-sinhala.min.js"></script>
   <script src="translations.js?v=ui66"></script>
   <script src="dropdowns.js?v=ui66"></script>
-  <script src="app.js?v=ui68"></script>
+  <script src="app.js?v=ui71"></script>
   <script src="interface.js?v=ui66"></script>
-  <script src="revamp.js?v=18"></script>
+  <script src="revamp.js?v=20"></script>
   <script src="platform-public.js?v=1"></script>
 </body>
 </html>

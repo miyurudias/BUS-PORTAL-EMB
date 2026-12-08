@@ -6,6 +6,14 @@ require_once __DIR__ . '/translator.php';
 require_once __DIR__ . '/seed_data.php';
 
 /**
+ * Whether PDO SQLite driver is available in the current PHP runtime.
+ */
+function isSqliteAvailable(): bool
+{
+    return class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true);
+}
+
+/**
  * Returns singleton PDO connection to the SQLite database.
  */
 function getDb(): PDO
@@ -13,6 +21,10 @@ function getDb(): PDO
     static $pdo = null;
     if ($pdo instanceof PDO) {
         return $pdo;
+    }
+
+    if (!isSqliteAvailable()) {
+        throw new RuntimeException('SQLite PDO driver (pdo_sqlite) is not enabled in PHP. Start the server using start_server.bat or enable pdo_sqlite.');
     }
 
     if (!is_dir(DB_DIR)) {
@@ -114,8 +126,8 @@ function ensureInitialSeed(PDO $pdo): void
             ':r' => 'admin',
         ]);
         $stmt->execute([
-            ':u' => 'employee',
-            ':p' => password_hash('Emp@2026', PASSWORD_DEFAULT),
+            ':u' => 'kasurikaomesh',
+            ':p' => password_hash('kasuri123', PASSWORD_DEFAULT),
             ':n' => 'Bus Stand Staff',
             ':r' => 'employee',
         ]);

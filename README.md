@@ -58,8 +58,4 @@ A modern, responsive **PHP + SQLite** web application with a responsive passenge
    php -S localhost:8000
    ```
 3. Open `http://localhost:8000` in your browser.
-4. Click **Staff Login** (`login.php`) to access the Admin Panel (`admin.php`).
-
-### Default Staff Credentials (Change Immediately After First Login)
-- **Admin**: Username `admin` / Password `Admin@2026`
-- **Employee**: Username `employee` / Password `Emp@2026`
+4. Click **Staff Login** (`login.php`) to access the Admin Panel (`admin.php`) with an authorized staff or administrator account.

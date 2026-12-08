@@ -5,6 +5,13 @@ require_once dirname(__DIR__) . '/includes/auth.php';
 require_once dirname(__DIR__) . '/includes/time_search.php';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+if (!isSqliteAvailable()) {
+    if ($method === 'GET') {
+        require_once dirname(__DIR__) . '/includes/seed_fallback.php';
+        fallbackHandleBusesGet();
+    }
+    jsonResponse(['success' => false, 'error' => 'SQLite PDO driver (pdo_sqlite) is not enabled in PHP. Start the server using start_server.bat.'], 503);
+}
 $pdo = getDb();
 
 function formatBusRow(array $row): array

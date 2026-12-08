@@ -1,10 +1,10 @@
 // EMB BUSES - Mobile PWA Service Worker (v2.6)
-const CACHE_NAME = 'emb-buses-php-revamp19';
+const CACHE_NAME = 'emb-buses-php-revamp23';
 
 const STATIC_ASSETS = [
-  './styles.css?v=ui67',
-  './revamp.css?v=18',
-  './revamp.js?v=18',
+  './styles.css?v=ui68',
+  './revamp.css?v=21',
+  './revamp.js?v=20',
   './assets/images/station-hero.jpg',
   './interface.js?v=ui66',
   './dropdowns.js?v=ui66',
@@ -12,7 +12,7 @@ const STATIC_ASSETS = [
   './assets/vendor/singlish-to-sinhala-1.3.5/sinhala-toggle.css',
   './assets/vendor/singlish-to-sinhala-1.3.5/singlish-to-sinhala.min.js',
   './translations.js?v=ui66',
-  './app.js?v=ui68',
+  './app.js?v=ui71',
   './manifest.json',
   './fonts/AFSandarenu-Regular.ttf',
   './assets/fontawesome/css/all.min.css',

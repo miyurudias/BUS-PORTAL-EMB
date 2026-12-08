@@ -1,5 +1,15 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+$action = $_GET['action'] ?? '';
+if (!isSqliteAvailable()) {
+    if ($action === 'public') {
+        jsonResponse(['success' => true, 'ads' => []]);
+    }
+    if ($action === 'visit' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        jsonResponse(['success' => true]);
+    }
+    jsonResponse(['success' => false, 'error' => 'SQLite PDO driver (pdo_sqlite) is not enabled in PHP.'], 503);
+}
 $pdo = getDb();
 $pdo->exec("CREATE TABLE IF NOT EXISTS platform_visitors (visitor_id TEXT PRIMARY KEY, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS advertisements (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, image_url TEXT NOT NULL, link_url TEXT NOT NULL DEFAULT '', placement TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, expires_at TEXT NOT NULL DEFAULT '')");
 // Keep the most recently added active banner in each placement when upgrading

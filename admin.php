@@ -15,8 +15,8 @@ $isAdmin = ($currentUser['role'] === 'admin');
   <script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}</script>
   <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="assets/vendor/singlish-to-sinhala-1.3.5/sinhala-toggle.css">
-  <link rel="stylesheet" href="styles.css?v=ui66">
-  <link rel="stylesheet" href="revamp.css?v=18">
+  <link rel="stylesheet" href="styles.css?v=ui68">
+  <link rel="stylesheet" href="revamp.css?v=21">
   <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 </head>
@@ -126,6 +126,10 @@ $isAdmin = ($currentUser['role'] === 'admin');
         <button type="button" class="glass-tab-btn" id="adminTabFares" role="tab" aria-selected="false" aria-controls="panel-fares" tabindex="-1" data-admin-tab="fares" onclick="switchAdminTab('fares')">
           <i class="fas fa-money-bill-wave"></i>
           <span id="admTabFaresText">බස් ගාස්තු කළමනාකරණය</span>
+        </button>
+        <button type="button" class="glass-tab-btn" id="adminTabVerify" role="tab" aria-selected="false" aria-controls="panel-verify" tabindex="-1" data-admin-tab="verify" onclick="switchAdminTab('verify')">
+          <i class="fas fa-clipboard-check"></i>
+          <span id="admTabVerifyText">වෙබ් දත්ත පරීක්ෂාව (Verify Web)</span>
         </button>
         <button type="button" class="glass-tab-btn" id="adminTabTools" role="tab" aria-selected="false" aria-controls="panel-tools" tabindex="-1" data-admin-tab="tools" onclick="switchAdminTab('tools')">
           <i class="fas fa-database"></i>
@@ -329,6 +333,94 @@ $isAdmin = ($currentUser['role'] === 'admin');
           </button>
         </div>
         <?php endif; ?>
+      </div>
+    </section>
+
+    <!-- PANEL: Web & Database Verification -->
+    <section id="panel-verify" class="admin-panel-section" role="tabpanel" aria-labelledby="adminTabVerify" tabindex="0" style="display: none;">
+      <div class="fares-panel">
+        <div class="fares-header" style="margin-bottom: 1rem;">
+          <div>
+            <h2 class="fares-title" style="margin-bottom: 0.25rem;">
+              <i class="fas fa-clipboard-check" style="color: #10b981;"></i>
+              <span id="verifyPanelTitle">වෙබ් අඩවි සහ දත්ත පරීක්ෂාව (Web &amp; Data Verification)</span>
+            </h2>
+            <p class="verify-subtitle" id="verifyPanelSubtitle">පොදු වෙබ් අඩවිය, කාලසටහන්, 2026 ගාස්තු, දැන්වීම් සහ SQLite දත්ත සමුදාය සජීවීව පරීක්ෂා කරන්න.</p>
+          </div>
+          <div class="fares-toolbar">
+            <a href="index.php" target="_blank" rel="noopener" class="glass-btn">
+              <i class="fas fa-external-link-alt"></i>
+              <span id="verifyOpenWebText">Open Web Portal</span>
+            </a>
+            <button type="button" class="glass-btn glass-btn-primary" id="runPortalVerifyBtn" onclick="runPortalVerification()">
+              <i class="fas fa-play-circle"></i>
+              <span id="verifyRunBtnText">සම්පූර්ණ පරීක්ෂාව අරඹන්න (Run Verification)</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="verify-summary-grid" id="verifySummaryGrid" aria-live="polite">
+          <div class="verify-stat-card">
+            <span class="verify-stat-label" id="vLblWebStatus">Live Web Sync</span>
+            <strong class="verify-stat-val" id="verifyWebSyncVal">—</strong>
+            <small id="verifyLastChecked">Click "Run Verification" to inspect</small>
+          </div>
+          <div class="verify-stat-card verify-stat-ok">
+            <span class="verify-stat-label" id="vLblPassed">Passed Checks</span>
+            <strong class="verify-stat-val" id="verifyPassedVal">0</strong>
+            <small id="verifyCountsSub">0 buses • 0 fares</small>
+          </div>
+          <div class="verify-stat-card verify-stat-warn">
+            <span class="verify-stat-label" id="vLblWarnings">Warnings / Notes</span>
+            <strong class="verify-stat-val" id="verifyWarnVal">0</strong>
+            <small id="vLblWarnHint">Duplicates, info &amp; expired ads</small>
+          </div>
+          <div class="verify-stat-card verify-stat-err">
+            <span class="verify-stat-label" id="vLblErrors">Critical Errors</span>
+            <strong class="verify-stat-val" id="verifyErrVal">0</strong>
+            <small id="vLblErrHint">Invalid times, fares or missing fields</small>
+          </div>
+        </div>
+
+        <div class="verify-columns">
+          <div class="verify-box">
+            <h3 id="verifyLiveChecksHeading"><i class="fas fa-globe"></i> Live Web &amp; File Checks</h3>
+            <ul class="verify-checklist" id="verifyLiveChecklist">
+              <li class="verify-check-idle">Waiting to run verification…</li>
+            </ul>
+          </div>
+          <div class="verify-box">
+            <h3 id="verifyCoverageHeading"><i class="fas fa-route"></i> Route Coverage on Web Portal</h3>
+            <div class="table-responsive">
+              <table class="glass-table verify-compact-table">
+                <thead>
+                  <tr>
+                    <th id="vThRoute">Route</th>
+                    <th id="vThDep">Departures</th>
+                    <th id="vThArr">Returns</th>
+                    <th id="vThTotal">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="verifyCoverageBody">
+                  <tr><td colspan="4" class="verify-check-idle">—</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="verify-issues-header">
+          <h3 id="verifyIssuesHeading"><i class="fas fa-list-check"></i> Flagged Details &amp; Quick Fix</h3>
+          <div class="verify-filter-pills" role="group" aria-label="Filter verification issues">
+            <button type="button" class="glass-btn glass-btn-sm active" data-verify-filter="all" onclick="setVerifyIssueFilter('all')">All (<span id="vCntAll">0</span>)</button>
+            <button type="button" class="glass-btn glass-btn-sm" data-verify-filter="error" onclick="setVerifyIssueFilter('error')">Errors (<span id="vCntErr">0</span>)</button>
+            <button type="button" class="glass-btn glass-btn-sm" data-verify-filter="warning" onclick="setVerifyIssueFilter('warning')">Warnings (<span id="vCntWarn">0</span>)</button>
+            <button type="button" class="glass-btn glass-btn-sm" data-verify-filter="info" onclick="setVerifyIssueFilter('info')">Booking / Info (<span id="vCntInfo">0</span>)</button>
+          </div>
+        </div>
+        <div id="verifyIssuesList" class="verify-issues-list" aria-live="polite">
+          <div class="verify-check-idle">Run verification to inspect every schedule, fare stage, ad banner, and live public endpoint.</div>
+        </div>
       </div>
     </section>
 
@@ -543,32 +635,48 @@ $isAdmin = ($currentUser['role'] === 'admin');
           <div class="form-group">
             <label for="fbSourceSelect" id="fbSourceLabel">ඇතුළත් කළ යුතු කාලසටහන් (Source):</label>
             <select id="fbSourceSelect" data-dialog-initial-focus onchange="loadAndBuildFbCaption()">
-              <option value="session">මෙම සැසියේ වෙනස් කළ බස් රථ (Session Changes)</option>
-              <option value="today">අද යාවත්කාලීන කළ බස් රථ (Updated Today)</option>
-              <option value="recent">මෑතදී යාවත්කාලීන කළ 15 (Recent 15 Updates)</option>
-              <option value="filtered">දැනට පෙරහන් කළ ලැයිස්තුව (Current Filtered View)</option>
-              <option value="single" id="fbSingleOption" style="display: none;">තෝරාගත් බස් රථය (Selected Bus)</option>
+              <option value="full">සම්පූර්ණ නිල කාලසටහන සහ ගාස්තු (Full Timetable &amp; Fares)</option>
+              <option value="session">මෙම සැසියේ සිදුකළ වෙනස්කම් පමණි (Session Edits Only)</option>
+              <option value="today">අද දින යාවත්කාලීන කළ බස් රථ (Updated Today)</option>
+              <option value="recent">මෑතදී යාවත්කාලීන කළ 15 (Latest 15 Updates)</option>
+              <option value="filtered">දැනට වගුවේ පෙරහන් කළ ලැයිස්තුව (Current Table Filter)</option>
+              <option value="single" id="fbSingleOption" style="display: none;">තෝරාගත් බස් රථය පමණි (Selected Bus)</option>
             </select>
           </div>
           <div class="form-group">
-            <label for="fbLangSelect" id="fbLangLabel">Caption භාෂාව (Post Language):</label>
-            <select id="fbLangSelect" onchange="buildFbCaption()">
-              <option value="si">සිංහල (Sinhala)</option>
-              <option value="both">සිංහල + English (Bilingual)</option>
-              <option value="en">English Only</option>
+            <label for="fbRouteFilter" id="fbRouteLabel">මාර්ගය තෝරන්න (Select Route):</label>
+            <select id="fbRouteFilter" onchange="buildFbCaption()">
+              <option value="all">සියලුම මාර්ග - සම්පූර්ණ Post එක (All Routes)</option>
+              <option value="route03">මාර්ග අංක 03 - කොළඹ පරණ පාර (Route 03 - Old Rd)</option>
+              <option value="route122">මාර්ග අංක 122 - කොළඹ අලුත් පාර (Route 122 - New Rd)</option>
+              <option value="expressway">දක්ෂිණ අධිවේගී මාර්ගය (Southern Expressway)</option>
+              <option value="route69">මාර්ග අංක 69 - මහනුවර / උතුරු (Route 69 - Kandy / North)</option>
+              <option value="southern">දකුණු පළාත (Southern Province)</option>
+              <option value="uvawellassa">ඌව වෙල්ලස්ස / නැගෙනහිර (Uva / East)</option>
+              <option value="other">වෙනත් දුර ගමන් සේවා (Other Long Distance)</option>
             </select>
           </div>
         </div>
 
-        <div class="form-group">
-          <label for="fbCustomNote" id="fbNoteLabel">විශේෂ නිවේදනය / සටහන (Optional Header Note):</label>
-          <input type="text" id="fbCustomNote" oninput="buildFbCaption()" placeholder="උදා: අද සිට ක්‍රියාත්මක වන නව වේලාවන් / Updated schedule effective today...">
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="fbLangSelect" id="fbLangLabel">Caption භාෂාව (Post Language):</label>
+            <select id="fbLangSelect" onchange="buildFbCaption()">
+              <option value="si">සිංහල නිල ආකෘතිය (Sinhala Official Post)</option>
+              <option value="both">සිංහල + English (Bilingual)</option>
+              <option value="en">English Only</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="fbCustomNote" id="fbNoteLabel">විශේෂ නිවේදනය / සටහන (Optional Top Note):</label>
+            <input type="text" id="fbCustomNote" oninput="buildFbCaption()" placeholder="උදා: අද සිට ක්‍රියාත්මක වන නව වේලාවන් / Updated schedule effective today...">
+          </div>
         </div>
 
         <div class="fb-options-row">
           <label class="fb-check-pill">
             <input type="checkbox" id="fbOptShowVia" checked onchange="buildFbCaption()">
-            <span id="fbOptViaText">හරහා (Via Route)</span>
+            <span id="fbOptViaText">හරහා / සටහන් (Via &amp; Notes)</span>
           </label>
           <label class="fb-check-pill">
             <input type="checkbox" id="fbOptShowDetails" checked onchange="buildFbCaption()">
@@ -576,7 +684,11 @@ $isAdmin = ($currentUser['role'] === 'admin');
           </label>
           <label class="fb-check-pill">
             <input type="checkbox" id="fbOptShowBooking" checked onchange="buildFbCaption()">
-            <span id="fbOptBookingText">දුරකථන / ආසන වෙන්කිරීම් (Booking)</span>
+            <span id="fbOptBookingText">ආසන වෙන්කිරීම් (Seat Booking)</span>
+          </label>
+          <label class="fb-check-pill">
+            <input type="checkbox" id="fbOptIncludeFares" checked onchange="loadAndBuildFbCaption()">
+            <span id="fbOptFaresText">2026 බස් ගාස්තු (Include 2026 Fares)</span>
           </label>
         </div>
 
@@ -746,7 +858,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
   <script src="assets/vendor/singlish-to-sinhala-1.3.5/singlish-to-sinhala.min.js"></script>
   <script src="translations.js?v=ui66"></script>
   <script src="dropdowns.js?v=ui66"></script>
-  <script src="admin.js?v=ui66"></script>
+  <script src="admin.js?v=ui70"></script>
   <script src="platform-admin.js?v=5"></script>
   <script src="interface.js?v=ui66"></script>
 </body>
