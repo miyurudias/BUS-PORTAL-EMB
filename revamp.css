@@ -216,12 +216,12 @@ body { background:var(--bg-dark); }
 .advertisement-slot a { transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
 .advertisement-slot a:hover { transform:translateY(-2px); border-color:rgba(var(--theme-primary-rgb),.42); }
 .advertisement-slot picture { display:block; width:100%; }
-.advertisement-slot img { display:block; width:100%; height:auto; max-height:220px; object-fit:contain; margin:0 auto; }
+.advertisement-slot img { display:block; width:100%; height:auto; max-height:240px; object-fit:contain; margin:0 auto; }
 .advertisement-slot span { position:absolute; top:.55rem; right:.55rem; z-index:2; padding:.18rem .55rem; border-radius:999px; background:rgba(20,16,30,.7); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); color:#fff; border:1px solid rgba(255,255,255,.22); font-size:.66rem; font-weight:700; letter-spacing:.04em; line-height:1.3; pointer-events:none; }
 @media (max-width:768px) {
  .advertisement-slot { margin:.75rem 0; }
  .advertisement-slot a,.advertisement-slot > div { border-radius:14px; }
- .advertisement-slot img { max-height:180px; }
+ .advertisement-slot img { width:100%; height:auto; min-height:105px; max-height:260px; object-fit:cover; object-position:center; }
  .advertisement-slot span { top:.4rem; right:.4rem; padding:.14rem .45rem; font-size:.6rem; }
 }
 .fares-ad-slot { display:none; }

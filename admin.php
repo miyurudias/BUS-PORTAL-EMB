@@ -16,9 +16,10 @@ $isAdmin = ($currentUser['role'] === 'admin');
   <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="assets/vendor/singlish-to-sinhala-1.3.5/sinhala-toggle.css">
   <link rel="stylesheet" href="styles.css?v=ui68">
-  <link rel="stylesheet" href="revamp.css?v=22">
-  <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
+  <link rel="stylesheet" href="revamp.css?v=23">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
 </head>
 <body class="admin-portal">
   <div class="ambient-glow ambient-1"></div>
@@ -31,7 +32,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
     <header class="glass-header">
       <div class="brand-wrapper">
         <div class="brand-icon-box">
-          <img src="icons/logo.svg" alt="EMB BUSES Logo" class="brand-svg-logo">
+          <img src="icons/icon-192.png" alt="EMB BUSES Logo" class="brand-svg-logo">
         </div>
         <div>
           <h1 class="brand-title" id="adminBrandTitle">

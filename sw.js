@@ -1,9 +1,9 @@
-// EMB BUSES - Mobile PWA Service Worker (v2.6)
-const CACHE_NAME = 'emb-buses-php-revamp26';
+// EMB BUSES - Mobile PWA Service Worker (v2.7)
+const CACHE_NAME = 'emb-buses-php-revamp27';
 
 const STATIC_ASSETS = [
   './styles.css?v=ui68',
-  './revamp.css?v=22',
+  './revamp.css?v=23',
   './revamp.js?v=20',
   './assets/images/station-hero.jpg',
   './interface.js?v=ui66',
@@ -21,8 +21,9 @@ const STATIC_ASSETS = [
   './assets/fontawesome/webfonts/fa-brands-400.woff2',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/icon.svg',
-  './icons/logo.svg',
+  './icons/maskable-192.png',
+  './icons/maskable-512.png',
+  './icons/apple-touch-icon.png',
   './icons/favicon-16.png',
   './icons/favicon-32.png'
 ];

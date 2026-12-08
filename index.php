@@ -28,7 +28,7 @@ $loggedUser = currentUser();
   <!-- Custom Solid Purple Light/Dark Styles -->
   <link rel="stylesheet" href="styles.css?v=ui68">
 
-  <link rel="stylesheet" href="revamp.css?v=22">
+  <link rel="stylesheet" href="revamp.css?v=23">
 
   <!-- PWA & Mobile Web App Meta -->
   <link rel="manifest" href="manifest.json">
@@ -38,8 +38,7 @@ $loggedUser = currentUser();
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="EMB BUSES">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -58,7 +57,7 @@ $loggedUser = currentUser();
   <aside class="mini-sidebar" id="appSidebar" aria-label="Quick Actions Sidebar">
     <div class="sidebar-brand-header">
       <button type="button" class="sidebar-top-logo" id="sidebarHomeBtn" onclick="goHome()" title="මුල් පිටුව / Home (EMB BUSES)">
-        <img src="icons/logo.svg" alt="EMB BUSES" class="brand-svg-logo">
+        <img src="icons/icon-192.png" alt="EMB BUSES" class="brand-svg-logo">
       </button>
       <div class="sidebar-brand-copy">
         <strong id="sidebarBrandTitle">EMB BUSES</strong>
@@ -150,7 +149,7 @@ $loggedUser = currentUser();
       <header class="glass-header glass-header-compact">
         <div class="brand-wrapper">
           <button type="button" class="brand-icon-box" id="headerHomeBtn" onclick="goHome()" title="මුල් පිටුව / Home (EMB BUSES)" aria-label="Go to home page">
-            <img src="icons/logo.svg" alt="EMB BUSES Logo" class="brand-svg-logo">
+            <img src="icons/icon-192.png" alt="EMB BUSES Logo" class="brand-svg-logo">
           </button>
           <div>
             <h1 class="brand-title" id="brandTitle">EMB BUSES</h1>

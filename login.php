@@ -46,9 +46,10 @@ $csrfToken = getCsrfToken();
   <script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}</script>
   <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="styles.css?v=ui68">
-  <link rel="stylesheet" href="revamp.css?v=21">
-  <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
+  <link rel="stylesheet" href="revamp.css?v=23">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
 </head>
 <body class="auth-body">
   <div class="ambient-glow ambient-1"></div>
@@ -70,7 +71,7 @@ $csrfToken = getCsrfToken();
 
       <div class="auth-brand">
         <div class="brand-icon-box auth-logo">
-          <img src="icons/logo.svg" alt="EMB BUSES Logo" class="brand-svg-logo">
+          <img src="icons/icon-192.png" alt="EMB BUSES Logo" class="brand-svg-logo">
         </div>
         <h1 class="auth-title" id="authTitle">කාර්ය මණ්ඩල පිවිසුම</h1>
         <p class="auth-subtitle" id="authSubtitle">බස් කාලසටහන් සහ ගාස්තු යාවත්කාලීන කිරීමේ පාලන පුවරුව</p>
