@@ -348,7 +348,11 @@ if ($method === 'POST' || $method === 'PUT') {
     $via = trim((string)($body['via'] ?? ''));
     $notes = trim((string)($body['notes'] ?? ''));
     $bookingPhone = trim((string)($body['bookingPhone'] ?? ''));
-    $bookingLink = trim((string)($body['bookingLink'] ?? ''));
+    $rawBookingLink = trim((string)($body['bookingLink'] ?? ''));
+    $bookingLink = sanitizePublicUrl($rawBookingLink);
+    if ($rawBookingLink !== '' && $bookingLink === '') {
+        jsonResponse(['success' => false, 'error' => 'Booking link must be a valid http(s) URL.'], 422);
+    }
 
     $validCategories = ['route03', 'route122', 'expressway', 'route69', 'southern', 'uvawellassa', 'other'];
     $validDirections = ['from_embilipitiya', 'to_embilipitiya'];

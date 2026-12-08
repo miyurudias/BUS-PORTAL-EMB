@@ -16,7 +16,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
   <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="assets/vendor/singlish-to-sinhala-1.3.5/sinhala-toggle.css">
   <link rel="stylesheet" href="styles.css?v=ui68">
-  <link rel="stylesheet" href="revamp.css?v=21">
+  <link rel="stylesheet" href="revamp.css?v=22">
   <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 </head>
@@ -156,11 +156,12 @@ $isAdmin = ($currentUser['role'] === 'admin');
       <div class="platform-heading"><span class="platform-heading-icon"><i class="fas fa-rectangle-ad" aria-hidden="true"></i></span><div><h2 data-platform-copy="adsTitle">Ads Manager</h2><p data-platform-copy="adsDescription">Manage banner images and their display dates.</p></div></div>
       <form id="adForm" class="ad-form"><input type="hidden" name="id">
         <label><span data-platform-copy="title">Title</span><input class="glass-input" name="title" required maxlength="120"></label>
-        <label class="ad-url-field"><span data-platform-copy="image">Image URL</span><input class="glass-input" name="image_url" type="text" inputmode="url" required placeholder="https://..." aria-describedby="adSizeHint"></label>
+        <label class="ad-url-field"><span data-platform-copy="image">Desktop Image URL</span><input class="glass-input" name="image_url" type="text" inputmode="url" required placeholder="https://..." aria-describedby="adSizeHint"></label>
+        <label class="ad-url-field"><span data-platform-copy="mobileImage">Mobile Image URL (optional)</span><input class="glass-input" name="mobile_image_url" type="text" inputmode="url" placeholder="https://..." aria-describedby="adSizeHint"></label>
         <label class="ad-url-field"><span data-platform-copy="destination">Destination URL (optional)</span><input class="glass-input" name="link_url" type="url" placeholder="https://..."></label>
         <div class="ad-field"><label for="adPlacement" data-platform-copy="placement">Placement</label><select id="adPlacement" class="glass-select" name="placement"><option value="home_top" data-platform-copy="homeSlot">Home · above search</option><option value="fares_top" data-platform-copy="faresSlot">Fares · above fare revision</option><option value="footer" data-platform-copy="footerSlot">Before footer</option></select></div>
         <label><span data-platform-copy="expiry">Expiry date (inclusive)</span><input class="glass-input" name="expires_at" type="date"></label>
-        <p class="ad-size-hint" id="adSizeHint"><i class="fas fa-image" aria-hidden="true"></i> <span data-platform-copy="sizeHint">Recommended: 1600 × 240 px, wide banner (20:3). Images scale to fit; taller images may be cropped.</span></p>
+        <p class="ad-size-hint" id="adSizeHint"><i class="fas fa-image" aria-hidden="true"></i> <span data-platform-copy="sizeHint">Desktop: 1600 × 240 px (20:3 wide banner). Mobile (optional): 900 × 300 px (3:1) or 800 × 250 px (16:5) so text stays crisp on phones. Images never stretch or crop; if Mobile URL is omitted, the desktop image scales proportionally.</span></p>
         <div class="ad-form-actions"><label class="ad-active"><input type="checkbox" role="switch" name="active" checked><span class="ad-switch-track" aria-hidden="true"></span><span data-platform-copy="active">Active</span></label><div class="ad-action-buttons"><button class="glass-btn glass-btn-primary" type="submit"><i class="fas fa-save" aria-hidden="true"></i><span data-platform-copy="save">Save banner</span></button><button class="glass-btn" type="reset" data-platform-copy="clear">Clear</button></div></div>
       </form><p id="adMessage" role="status"></p><div id="adList"></div>
     </section>
@@ -462,11 +463,11 @@ $isAdmin = ($currentUser['role'] === 'admin');
               </div>
               <div class="form-group">
                 <label for="newPwd">නව මුරපදය (New Password - min 6 chars)</label>
-                <input type="password" id="newPwd" minlength="6" required>
+                <input type="password" id="newPwd" minlength="8" required>
               </div>
               <div class="form-group">
                 <label for="confirmPwd">නව මුරපදය තහවුරු කරන්න (Confirm New Password)</label>
-                <input type="password" id="confirmPwd" minlength="6" required>
+                <input type="password" id="confirmPwd" minlength="8" required>
               </div>
               <button type="submit" class="glass-btn glass-btn-primary">
                 <i class="fas fa-save"></i> <span>Update Password</span>
@@ -783,7 +784,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
         </div>
         <div class="form-group">
           <label for="uPassword">Password (min 6 chars)* :</label>
-          <input type="password" id="uPassword" minlength="6" required>
+          <input type="password" id="uPassword" minlength="8" required>
         </div>
         <div class="modal-footer">
           <button type="button" class="glass-btn" onclick="closeUserModal()">Cancel</button>
@@ -833,7 +834,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
     <p id="adminPasswordDescription"></p>
     <form id="adminPasswordForm">
       <label for="adminPasswordInput" id="adminPasswordLabel"></label>
-      <input id="adminPasswordInput" type="password" minlength="6" autocomplete="new-password" required>
+      <input id="adminPasswordInput" type="password" minlength="8" autocomplete="new-password" required>
       <div class="modal-footer">
         <button type="button" class="glass-btn" id="adminPasswordCancel">Cancel</button>
         <button type="submit" class="glass-btn glass-btn-primary" id="adminPasswordAccept">Save password</button>
@@ -859,7 +860,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
   <script src="translations.js?v=ui66"></script>
   <script src="dropdowns.js?v=ui66"></script>
   <script src="admin.js?v=ui70"></script>
-  <script src="platform-admin.js?v=5"></script>
+  <script src="platform-admin.js?v=6"></script>
   <script src="interface.js?v=ui66"></script>
 </body>
 </html>

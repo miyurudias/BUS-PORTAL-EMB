@@ -1,0 +1,56 @@
+# EMB BUSES — Apache / cPanel Security Hardening
+
+# 1. Disable directory listing everywhere
+Options -Indexes
+
+# 2. Enforce HTTPS on production domain (embbuses.csbodima.lk) without affecting localhost
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTP_HOST} ^embbuses\.csbodima\.lk$ [NC]
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # Block hidden dotfiles & directories (.git, .env, etc.)
+    RewriteRule "(^|/)\." - [F,L]
+
+    # Defense-in-depth: block direct access to database/ and includes/
+    RewriteRule ^database(/.*)?$ - [F,L]
+    RewriteRule ^includes(/.*)?$ - [F,L]
+</IfModule>
+
+# 3. Block sensitive file types and documentation from direct HTTP download
+<FilesMatch "(?i)(\.(sqlite|sqlite3|db|sql|log|bak|old|orig|tmp|swp|bat|sh|ps1|md|ini|yml|yaml|lock|env)|^\.(htaccess|htpasswd|gitignore|user\.ini))$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Explicitly deny JSON backups while allowing manifest.json
+<FilesMatch "(?i)^((?!manifest\.json$).)*\.json$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# 4. Security Response Headers
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
+</IfModule>
+
+# Disable PHP error display in production
+<IfModule mod_php.c>
+    php_flag display_errors Off
+    php_flag expose_php Off
+</IfModule>

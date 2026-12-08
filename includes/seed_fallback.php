@@ -13,14 +13,7 @@ function getFallbackBuses(): array
     $raw = getInitialBusSeedData();
     $rows = [];
     foreach ($raw as $idx => $b) {
-        $searchEn = translateToEnglishSearch(implode(' ', [
-            $b['routeName'] ?? '',
-            $b['origin'] ?? '',
-            $b['destination'] ?? '',
-            $b['busName'] ?? '',
-            $b['via'] ?? '',
-            $b['notes'] ?? '',
-        ]));
+        $searchEn = buildBusSearchEn($b);
         $rows[] = [
             'id' => $idx + 1,
             'uid' => $b['uid'] ?? ('seed-' . ($idx + 1)),
@@ -80,11 +73,16 @@ function fallbackMatchesSearch(array $b, string $search): bool
         return true;
     }
     $tokens = preg_split('/\s+/', trim($search), -1, PREG_SPLIT_NO_EMPTY);
-    $haystack = mb_strtolower(implode(' ', [
-        $b['time'], $b['route'], $b['routeName'], $b['origin'], $b['destination'],
+    $fields = [
+        $b['time'], $b['route'], $b['destination'],
         $b['busName'], $b['busNumber'], $b['operator'], $b['serviceType'],
-        $b['via'], $b['notes'], $b['bookingPhone'], $b['searchEn']
-    ]), 'UTF-8');
+        $b['via'], $b['bookingPhone'], $b['searchEn']
+    ];
+    if (($b['direction'] ?? '') === 'to_embilipitiya') {
+        $fields[] = $b['origin'] ?? '';
+    }
+    $haystack = mb_strtolower(implode(' ', $fields), 'UTF-8');
+    $normalizedBound = ' ' . str_replace([',', '(', ')', '-', '/', '.', '|'], ' ', $haystack);
 
     foreach ($tokens as $tok) {
         $tLow = mb_strtolower(trim($tok), 'UTF-8');
@@ -114,7 +112,11 @@ function fallbackMatchesSearch(array $b, string $search): bool
             if (str_starts_with($b['time'], $prefix)) continue;
             return false;
         }
-        if (!str_contains($haystack, $tLow)) {
+        if (preg_match('/^[a-z]+$/', $tLow)) {
+            if (!str_contains($normalizedBound, ' ' . $tLow)) {
+                return false;
+            }
+        } elseif (!str_contains($haystack, $tLow)) {
             return false;
         }
     }

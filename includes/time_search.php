@@ -197,19 +197,55 @@ function buildSmartBusSearchClause(string $search, array &$params): string
     return buildStandardTextSearchClause($q, $params, 'q');
 }
 
+function normalizeSqlTokenBoundary(string $col): string
+{
+    return "(' ' || replace(replace(replace(replace(replace(replace(replace($col, ',', ' '), '(', ' '), ')', ' '), '-', ' '), '/', ' '), '.', ' '), '|', ' '))";
+}
+
 function buildStandardTextSearchClause(string $text, array &$params, string $prefix = 'q'): string
 {
-    $like = '%' . $text . '%';
-    $clauses = [];
-    $cols = [
-        'time', 'route', 'route_name', 'origin', 'destination',
-        'bus_name', 'bus_number', 'operator', 'service_type',
-        'via', 'notes', 'booking_phone', 'search_en'
-    ];
-    foreach ($cols as $idx => $col) {
-        $key = ':' . $prefix . $idx;
-        $clauses[] = "$col LIKE $key";
-        $params[$key] = $like;
+    $tokens = preg_split('/\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY);
+    if (!$tokens) {
+        return '';
     }
-    return '(' . implode(' OR ', $clauses) . ')';
+
+    $tokenSqls = [];
+    foreach ($tokens as $tIdx => $tok) {
+        $tok = trim($tok);
+        if ($tok === '') {
+            continue;
+        }
+        $isPureAsciiLetters = (bool)preg_match('/^[a-zA-Z]+$/', $tok);
+        $clauses = [];
+
+        if ($isPureAsciiLetters) {
+            // Word-start matching for English/Latin words so "Galle" matches "Galle", not "Kegalle"
+            $boundLike = '% ' . $tok . '%';
+            $cols = ['destination', 'via', 'bus_name', 'bus_number', 'operator', 'service_type', 'route', 'search_en'];
+            foreach ($cols as $cIdx => $col) {
+                $key = ":{$prefix}_{$tIdx}_{$cIdx}";
+                $clauses[] = normalizeSqlTokenBoundary($col) . " LIKE $key";
+                $params[$key] = $boundLike;
+            }
+            $origKey = ":{$prefix}_{$tIdx}_orig";
+            $clauses[] = "(direction = 'to_embilipitiya' AND " . normalizeSqlTokenBoundary('origin') . " LIKE $origKey)";
+            $params[$origKey] = $boundLike;
+        } else {
+            $like = '%' . $tok . '%';
+            // Match destination, via, bus identity, route, service, phone, search_en; only match origin on inbound trips
+            $cols = ['time', 'route', 'destination', 'bus_name', 'bus_number', 'operator', 'service_type', 'via', 'booking_phone', 'search_en'];
+            foreach ($cols as $cIdx => $col) {
+                $key = ":{$prefix}_{$tIdx}_{$cIdx}";
+                $clauses[] = "$col LIKE $key";
+                $params[$key] = $like;
+            }
+            $origKey = ":{$prefix}_{$tIdx}_orig";
+            $clauses[] = "(direction = 'to_embilipitiya' AND origin LIKE $origKey)";
+            $params[$origKey] = $like;
+        }
+
+        $tokenSqls[] = '(' . implode(' OR ', $clauses) . ')';
+    }
+
+    return count($tokenSqls) > 0 ? ('(' . implode(' AND ', $tokenSqls) . ')') : '';
 }

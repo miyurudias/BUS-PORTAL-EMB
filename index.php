@@ -28,7 +28,7 @@ $loggedUser = currentUser();
   <!-- Custom Solid Purple Light/Dark Styles -->
   <link rel="stylesheet" href="styles.css?v=ui68">
 
-  <link rel="stylesheet" href="revamp.css?v=21">
+  <link rel="stylesheet" href="revamp.css?v=22">
 
   <!-- PWA & Mobile Web App Meta -->
   <link rel="manifest" href="manifest.json">
@@ -715,9 +715,9 @@ $loggedUser = currentUser();
   <script src="assets/vendor/singlish-to-sinhala-1.3.5/singlish-to-sinhala.min.js"></script>
   <script src="translations.js?v=ui66"></script>
   <script src="dropdowns.js?v=ui66"></script>
-  <script src="app.js?v=ui71"></script>
+  <script src="app.js?v=ui73"></script>
   <script src="interface.js?v=ui66"></script>
   <script src="revamp.js?v=20"></script>
-  <script src="platform-public.js?v=1"></script>
+  <script src="platform-public.js?v=2"></script>
 </body>
 </html>

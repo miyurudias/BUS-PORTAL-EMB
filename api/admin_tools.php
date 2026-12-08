@@ -78,13 +78,17 @@ if ($method === 'POST') {
             $pdo->commit();
         } catch (Throwable $e) {
             $pdo->rollBack();
-            jsonResponse(['success' => false, 'error' => 'Reset failed: ' . $e->getMessage()], 500);
+            error_log('[EMB Reset Error] ' . $e->getMessage());
+            jsonResponse(['success' => false, 'error' => isLocalEnvironment() ? ('Reset failed: ' . $e->getMessage()) : 'Reset failed.'], 500);
         }
 
         jsonResponse(['success' => true, 'message' => 'Official timetable and fares restored successfully.']);
     }
 
     if ($action === 'import') {
+        if ($user['role'] !== 'admin') {
+            jsonResponse(['success' => false, 'error' => 'Only administrators can import full database backups.'], 403);
+        }
         $payload = $body['data'] ?? null;
         if (!is_array($payload)) {
             jsonResponse(['success' => false, 'error' => 'Invalid JSON backup payload.'], 422);
@@ -139,7 +143,7 @@ if ($method === 'POST') {
                     ':via' => trim((string)($b['via'] ?? '')),
                     ':notes' => trim((string)($b['notes'] ?? '')),
                     ':booking_phone' => trim((string)($b['bookingPhone'] ?? '')),
-                    ':booking_link' => trim((string)($b['bookingLink'] ?? '')),
+                    ':booking_link' => sanitizePublicUrl($b['bookingLink'] ?? ''),
                     ':search_en' => buildBusSearchEn($b),
                     ':updated_by' => $user['username'],
                 ]);
@@ -168,7 +172,8 @@ if ($method === 'POST') {
             $pdo->commit();
         } catch (Throwable $e) {
             $pdo->rollBack();
-            jsonResponse(['success' => false, 'error' => 'Import failed: ' . $e->getMessage()], 500);
+            error_log('[EMB Import Error] ' . $e->getMessage());
+            jsonResponse(['success' => false, 'error' => isLocalEnvironment() ? ('Import failed: ' . $e->getMessage()) : 'Import failed.'], 500);
         }
 
         jsonResponse(['success' => true, 'message' => 'Backup data imported into SQLite successfully.']);

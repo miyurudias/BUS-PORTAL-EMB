@@ -124,9 +124,17 @@ function offlineTimeMatch(time, input) {
   return hours.some(h => time.startsWith(`${String(h).padStart(2,'0')}:${minute}`));
 }
 
+function offlineTextMatches(bus, rawQuery) {
+  const fields = [bus.time, bus.route, bus.destination, bus.busName, bus.busNumber, bus.operator, bus.serviceType, bus.via, bus.bookingPhone, bus.searchEn];
+  if (bus.direction === 'to_embilipitiya' && bus.origin) fields.push(bus.origin);
+  const text = fields.join(' ').toLocaleLowerCase();
+  const normBound = ' ' + text.replace(/[,()\-/.|]/g, ' ');
+  const tokens = String(rawQuery || '').trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  return tokens.every(tok => (/^[a-z]+$/.test(tok) ? normBound.includes(' ' + tok) : text.includes(tok)));
+}
+
 function offlineBusSearchMatch(bus, query) {
   if (!query) return true;
-  const text = [bus.time, bus.route, bus.routeName, bus.origin, bus.destination, bus.busName, bus.busNumber, bus.operator, bus.serviceType, bus.via, bus.notes, bus.bookingPhone, bus.searchEn].join(' ').toLocaleLowerCase();
   const boundary = (value, end) => {
     const match = value.trim().replace(/a\.m\.?/g,'am').replace(/p\.m\.?/g,'pm').match(/^(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?$/);
     if (!match) return null;
@@ -144,8 +152,8 @@ function offlineBusSearchMatch(bus, query) {
   const token = '(?:\\d{1,2}(?:[:.]\\d{0,2})?\\s*(?:am|pm|a\\.m\\.|p\\.m\\.)|\\d{1,2}[:.]\\d{1,2}|morning|afternoon|evening|night|උදේ|දවල්|හවස|රෑ)';
   const trailing = query.match(new RegExp(`^(.*?)\\s+(${token})$`, 'iu'));
   const leading = query.match(new RegExp(`^(${token})\\s+(.*)$`, 'iu'));
-  if (trailing || leading) { const timePart = trailing ? trailing[2] : leading[1], textPart = (trailing ? trailing[1] : leading[2]).trim(); const match = offlineTimeMatch(bus.time,timePart); if (match !== null && textPart) return match && text.includes(textPart); }
-  return text.includes(query);
+  if (trailing || leading) { const timePart = trailing ? trailing[2] : leading[1], textPart = (trailing ? trailing[1] : leading[2]).trim(); const match = offlineTimeMatch(bus.time,timePart); if (match !== null && textPart) return match && offlineTextMatches(bus, textPart); }
+  return offlineTextMatches(bus, query);
 }
 
 function matchOfflineBuses(snapshot, filters) {
@@ -771,11 +779,23 @@ function renderBusCard(bus) {
     });
   }
   if (bus.bookingLink) {
-    bookingHtml += `
-      <a href="${escapeHtml(bus.bookingLink)}" target="_blank" rel="noopener" class="glass-btn glass-btn-primary glass-btn-sm" title="Online Seat Booking">
-        <i class="fas fa-ticket-alt"></i> ${escapeHtml(t.bookEseatBtn)}
-      </a>
-    `;
+    let safeHref = '';
+    try {
+      const rawUrl = String(bus.bookingLink).trim();
+      const parsedUrl = new URL(/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawUrl) ? rawUrl : `https://${rawUrl}`);
+      if (parsedUrl.protocol === 'http:' || parsedUrl.protocol === 'https:') {
+        safeHref = parsedUrl.href;
+      }
+    } catch (_) {
+      safeHref = '';
+    }
+    if (safeHref) {
+      bookingHtml += `
+        <a href="${escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer" class="glass-btn glass-btn-primary glass-btn-sm" title="Online Seat Booking">
+          <i class="fas fa-ticket-alt"></i> ${escapeHtml(t.bookEseatBtn)}
+        </a>
+      `;
+    }
   }
 
   const directionIcon = bus.direction === 'from_embilipitiya'

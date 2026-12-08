@@ -159,14 +159,46 @@ function translateToEnglishSearch(?string $text): string
 
 function buildBusSearchEn(array $bus): string
 {
+    $direction = (string)($bus['direction'] ?? 'from_embilipitiya');
     $parts = [
-        translateToEnglishSearch($bus['routeName'] ?? $bus['route_name'] ?? ''),
-        translateToEnglishSearch($bus['origin'] ?? ''),
         translateToEnglishSearch($bus['destination'] ?? ''),
-        translateToEnglishSearch($bus['busName'] ?? $bus['bus_name'] ?? ''),
         translateToEnglishSearch($bus['via'] ?? ''),
-        translateToEnglishSearch($bus['notes'] ?? ''),
+        translateToEnglishSearch($bus['busName'] ?? $bus['bus_name'] ?? ''),
+        (string)($bus['serviceType'] ?? $bus['service_type'] ?? ''),
+        (string)($bus['operator'] ?? ''),
     ];
+
+    // For inbound buses returning to Embilipitiya, allow searching by their departure city (before any parenthetical feeder note)
+    if ($direction === 'to_embilipitiya') {
+        $rawOrigin = trim((string)($bus['origin'] ?? ''));
+        $baseOrigin = trim((string)preg_replace('/\s*\([^)]*\)/u', '', $rawOrigin));
+        if ($baseOrigin !== '') {
+            $parts[] = translateToEnglishSearch($baseOrigin);
+        }
+    }
+
+    // Keep schedule-tag keywords from notes without indexing upstream/return town names ("... සිට", "... ආපසු")
+    $notes = (string)($bus['notes'] ?? '');
+    if ($notes !== '') {
+        $tagMap = [
+            'ඉරිදා හැර' => 'Except Sundays',
+            'සෙනසුරාදා හැර' => 'Except Saturdays',
+            'සතියේ දින' => 'Weekdays only',
+            'සෙනසුරාදා පමණි' => 'Saturdays only',
+            'ඉරිදා පමණි' => 'Sundays only',
+            'අර්ධ සුඛෝපභෝගී' => 'Semi-Luxury Service',
+            'සුඛෝපභෝගී' => 'Luxury Service',
+            'තාවකාලික' => 'Temporary',
+            'rotation' => 'rotation',
+            'CBS' => 'CBS',
+        ];
+        foreach ($tagMap as $k => $v) {
+            if (stripos($notes, $k) !== false) {
+                $parts[] = $v;
+            }
+        }
+    }
+
     return trim(preg_replace('/\s+/', ' ', implode(' ', array_filter($parts))));
 }
 

@@ -11,7 +11,11 @@ if (!isSqliteAvailable()) {
     jsonResponse(['success' => false, 'error' => 'SQLite PDO driver (pdo_sqlite) is not enabled in PHP.'], 503);
 }
 $pdo = getDb();
-$pdo->exec("CREATE TABLE IF NOT EXISTS platform_visitors (visitor_id TEXT PRIMARY KEY, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS advertisements (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, image_url TEXT NOT NULL, link_url TEXT NOT NULL DEFAULT '', placement TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, expires_at TEXT NOT NULL DEFAULT '')");
+$pdo->exec("CREATE TABLE IF NOT EXISTS platform_visitors (visitor_id TEXT PRIMARY KEY, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS advertisements (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, image_url TEXT NOT NULL, mobile_image_url TEXT NOT NULL DEFAULT '', link_url TEXT NOT NULL DEFAULT '', placement TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, expires_at TEXT NOT NULL DEFAULT '')");
+$adColumns = $pdo->query("PRAGMA table_info(advertisements)")->fetchAll(PDO::FETCH_COLUMN, 1);
+if (!in_array('mobile_image_url', $adColumns, true)) {
+    $pdo->exec("ALTER TABLE advertisements ADD COLUMN mobile_image_url TEXT NOT NULL DEFAULT ''");
+}
 // Keep the most recently added active banner in each placement when upgrading
 // an existing database, then enforce the rule for every future writer.
 $index = $pdo->query("SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_one_active_ad_per_placement'")->fetchColumn();
@@ -34,7 +38,7 @@ if ($action === 'visit' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     jsonResponse(['success'=>true]);
 }
 if ($action === 'public') {
-    $stmt = $pdo->query("SELECT title,image_url,link_url,placement FROM advertisements WHERE active=1 AND (expires_at='' OR expires_at >= date('now','+5 hours','+30 minutes')) ORDER BY id DESC");
+    $stmt = $pdo->query("SELECT title,image_url,mobile_image_url,link_url,placement FROM advertisements WHERE active=1 AND (expires_at='' OR expires_at >= date('now','+5 hours','+30 minutes')) ORDER BY id DESC");
     jsonResponse(['success'=>true,'ads'=>$stmt->fetchAll()]);
 }
 if ($action === 'stats') {
@@ -46,12 +50,12 @@ if ($action === 'ads') {
     if ($_SERVER['REQUEST_METHOD'] === 'GET') { requireAdminApi(false); jsonResponse(['success'=>true,'ads'=>$pdo->query('SELECT * FROM advertisements ORDER BY id DESC')->fetchAll()]); }
     requireAdminApi(); $data=getJsonInput();
     if (($data['operation'] ?? '') === 'delete') { $stmt=$pdo->prepare('DELETE FROM advertisements WHERE id=?'); $stmt->execute([(int)($data['id']??0)]); jsonResponse(['success'=>true]); }
-    $title=trim((string)($data['title']??'')); $image=trim((string)($data['image_url']??'')); $link=trim((string)($data['link_url']??'')); $placement=$data['placement']??''; $expiry=$data['expires_at']??'';
+    $title=trim((string)($data['title']??'')); $image=trim((string)($data['image_url']??'')); $mobileImage=trim((string)($data['mobile_image_url']??'')); $link=trim((string)($data['link_url']??'')); $placement=$data['placement']??''; $expiry=$data['expires_at']??'';
     $validUrl=static fn($url) => filter_var($url,FILTER_VALIDATE_URL) && in_array(strtolower((string)parse_url($url,PHP_URL_SCHEME)),['http','https'],true);
-    $validImage = $validUrl($image) || (preg_match('~^assets/images/[a-zA-Z0-9_-]+\.(svg|png|jpg|jpeg|webp)$~', $image) && is_file(__DIR__ . '/../' . $image));
-    if (!$title || strlen($title)>480 || !$validImage || ($link && !$validUrl($link)) || !in_array($placement,['home_top','fares_top','footer'],true) || ($expiry && (!preg_match('/^\d{4}-\d{2}-\d{2}$/',$expiry) || !checkdate((int)substr($expiry,5,2),(int)substr($expiry,8,2),(int)substr($expiry,0,4))))) jsonResponse(['success'=>false,'error'=>'Please provide a title, valid image URL, placement and expiry date.'],422);
-    $values=[$title,$image,$link,$placement,!empty($data['active'])?1:0,$expiry]; $id=(int)($data['id']??0);
-    if ($id) { $values[]=$id; $stmt=$pdo->prepare('UPDATE advertisements SET title=?,image_url=?,link_url=?,placement=?,active=?,expires_at=? WHERE id=?'); } else $stmt=$pdo->prepare('INSERT INTO advertisements(title,image_url,link_url,placement,active,expires_at) VALUES(?,?,?,?,?,?)');
+    $isValidImage=static fn($url) => $validUrl($url) || (preg_match('~^assets/images/[a-zA-Z0-9_-]+\.(svg|png|jpg|jpeg|webp)$~', $url) && is_file(__DIR__ . '/../' . $url));
+    if (!$title || strlen($title)>480 || !$isValidImage($image) || ($mobileImage !== '' && !$isValidImage($mobileImage)) || ($link && !$validUrl($link)) || !in_array($placement,['home_top','fares_top','footer'],true) || ($expiry && (!preg_match('/^\d{4}-\d{2}-\d{2}$/',$expiry) || !checkdate((int)substr($expiry,5,2),(int)substr($expiry,8,2),(int)substr($expiry,0,4))))) jsonResponse(['success'=>false,'error'=>'Please provide a title, valid image URL, placement and expiry date.'],422);
+    $values=[$title,$image,$mobileImage,$link,$placement,!empty($data['active'])?1:0,$expiry]; $id=(int)($data['id']??0);
+    if ($id) { $values[]=$id; $stmt=$pdo->prepare('UPDATE advertisements SET title=?,image_url=?,mobile_image_url=?,link_url=?,placement=?,active=?,expires_at=? WHERE id=?'); } else $stmt=$pdo->prepare('INSERT INTO advertisements(title,image_url,mobile_image_url,link_url,placement,active,expires_at) VALUES(?,?,?,?,?,?,?)');
     try {
         $stmt->execute($values);
     } catch (PDOException $e) {

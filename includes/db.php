@@ -106,6 +106,13 @@ function ensureDatabaseSchema(PDO $pdo): void
 
         CREATE INDEX IF NOT EXISTS idx_fares_route ON fares(route);
         CREATE INDEX IF NOT EXISTS idx_fares_segment ON fares(segment);
+
+        CREATE TABLE IF NOT EXISTS login_attempts (
+            attempt_key TEXT PRIMARY KEY,
+            failures INTEGER NOT NULL DEFAULT 0,
+            first_failure_at INTEGER NOT NULL DEFAULT 0,
+            locked_until INTEGER NOT NULL DEFAULT 0
+        );
     ");
 }
 
@@ -116,21 +123,24 @@ function ensureInitialSeed(PDO $pdo): void
 {
     $userCount = (int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
     if ($userCount === 0) {
+        $adminPwd = trim((string)getenv('EMB_ADMIN_INIT_PASSWORD')) ?: bin2hex(random_bytes(8));
+        $empPwd = trim((string)getenv('EMB_EMP_INIT_PASSWORD')) ?: bin2hex(random_bytes(8));
         $stmt = $pdo->prepare(
             'INSERT INTO users (username, password_hash, full_name, role, is_active) VALUES (:u, :p, :n, :r, 1)'
         );
         $stmt->execute([
             ':u' => 'admin',
-            ':p' => password_hash('Admin@2026', PASSWORD_DEFAULT),
+            ':p' => password_hash($adminPwd, PASSWORD_DEFAULT),
             ':n' => 'System Administrator',
             ':r' => 'admin',
         ]);
         $stmt->execute([
             ':u' => 'kasurikaomesh',
-            ':p' => password_hash('kasuri123', PASSWORD_DEFAULT),
+            ':p' => password_hash($empPwd, PASSWORD_DEFAULT),
             ':n' => 'Bus Stand Staff',
             ':r' => 'employee',
         ]);
+        error_log('[EMB BUSES] Initial accounts seeded on empty database. Change bootstrap passwords via Admin Panel or set EMB_ADMIN_INIT_PASSWORD / EMB_EMP_INIT_PASSWORD.');
     }
 
     $busCount = (int)$pdo->query('SELECT COUNT(*) FROM buses')->fetchColumn();

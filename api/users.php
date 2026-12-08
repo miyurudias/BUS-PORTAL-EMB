@@ -35,8 +35,8 @@ if ($method === 'POST') {
         $currentPwd = (string)($body['currentPassword'] ?? '');
         $newPwd = (string)($body['newPassword'] ?? '');
 
-        if (strlen($newPwd) < 6) {
-            jsonResponse(['success' => false, 'error' => 'New password must be at least 6 characters long.'], 422);
+        if (strlen($newPwd) < 8) {
+            jsonResponse(['success' => false, 'error' => 'New password must be at least 8 characters long.'], 422);
         }
 
         $stmt = $pdo->prepare('SELECT password_hash FROM users WHERE id = :id');
@@ -121,8 +121,8 @@ if ($method === 'POST') {
         if (!preg_match('/^[A-Za-z0-9_.-]{3,32}$/', $username)) {
             jsonResponse(['success' => false, 'error' => 'Username must be 3-32 characters (letters, numbers, _, ., -).'], 422);
         }
-        if ($fullName === '' || strlen($password) < 6) {
-            jsonResponse(['success' => false, 'error' => 'Full name and a password of at least 6 characters are required.'], 422);
+        if ($fullName === '' || strlen($password) < 8) {
+            jsonResponse(['success' => false, 'error' => 'Full name and a password of at least 8 characters are required.'], 422);
         }
         if (!in_array($role, ['admin', 'employee'], true)) {
             $role = 'employee';
@@ -162,8 +162,8 @@ if ($method === 'POST') {
     if ($action === 'reset_password') {
         $targetId = (int)($body['id'] ?? 0);
         $newPwd = (string)($body['newPassword'] ?? '');
-        if ($targetId <= 0 || strlen($newPwd) < 6) {
-            jsonResponse(['success' => false, 'error' => 'Valid user ID and password (min 6 chars) are required.'], 422);
+        if ($targetId <= 0 || strlen($newPwd) < 8) {
+            jsonResponse(['success' => false, 'error' => 'Valid user ID and password (min 8 chars) are required.'], 422);
         }
 
         $stmt = $pdo->prepare('UPDATE users SET password_hash = :h WHERE id = :id');

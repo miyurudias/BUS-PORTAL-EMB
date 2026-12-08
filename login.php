@@ -21,6 +21,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'ආරක්ෂක සැසිය කල් ඉකුත් වී ඇත. කරුණාකර නැවත උත්සාහ කරන්න. (Session expired, please try again.)';
     } elseif ($username === '' || $password === '') {
         $error = 'කරුණාකර පරිශීලක නාමය සහ මුරපදය ඇතුළත් කරන්න. (Username and password are required.)';
+    } elseif (($waitSecs = getLoginLockoutRemaining($username)) > 0) {
+        $waitMins = max(1, (int)ceil($waitSecs / 60));
+        $error = "පිවිසුම් උත්සාහයන් වැඩි බැවින් මිනිත්තු {$waitMins}ක් රැඳී සිට නැවත උත්සාහ කරන්න. (Too many failed attempts. Please wait {$waitMins} min.)";
     } else {
         $user = loginUser($username, $password);
         if ($user !== null) {
