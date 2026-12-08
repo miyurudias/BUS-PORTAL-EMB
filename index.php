@@ -6,7 +6,7 @@ $loggedUser = currentUser();
 <html lang="si" data-theme="light" data-accent="purple">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="description" content="Find scheduled departures, bus fares and booking options for Embilipitiya Central Bus Station in Sinhala and English.">
   <meta property="og:title" content="EMB Buses — Embilipitiya timetable and fares">
   <meta property="og:description" content="Search Embilipitiya bus departures, compare routes, check fares and find booking options in Sinhala and English.">
@@ -28,7 +28,7 @@ $loggedUser = currentUser();
   <!-- Custom Solid Purple Light/Dark Styles -->
   <link rel="stylesheet" href="styles.css?v=ui68">
 
-  <link rel="stylesheet" href="revamp.css?v=24">
+  <link rel="stylesheet" href="revamp.css?v=26">
 
   <!-- PWA & Mobile Web App Meta -->
   <link rel="manifest" href="manifest.json">

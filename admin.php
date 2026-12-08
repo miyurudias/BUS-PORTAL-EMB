@@ -9,14 +9,14 @@ $isAdmin = ($currentUser['role'] === 'admin');
 <html lang="si" data-theme="light" data-accent="purple">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <title>පාලන පුවරුව | Admin &amp; Staff Panel - EMB BUSES</title>
   <script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}</script>
   <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="assets/vendor/singlish-to-sinhala-1.3.5/sinhala-toggle.css">
   <link rel="stylesheet" href="styles.css?v=ui68">
-  <link rel="stylesheet" href="revamp.css?v=23">
+  <link rel="stylesheet" href="revamp.css?v=26">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
@@ -386,13 +386,13 @@ $isAdmin = ($currentUser['role'] === 'admin');
 
         <div class="verify-columns">
           <div class="verify-box">
-            <h3 id="verifyLiveChecksHeading"><i class="fas fa-globe"></i> Live Web &amp; File Checks</h3>
+            <h3><i class="fas fa-globe"></i> <span id="verifyLiveChecksHeading">Live Web &amp; File Checks</span></h3>
             <ul class="verify-checklist" id="verifyLiveChecklist">
-              <li class="verify-check-idle">Waiting to run verification…</li>
+              <li class="verify-check-idle" id="verifyChecklistIdle">Waiting to run verification…</li>
             </ul>
           </div>
           <div class="verify-box">
-            <h3 id="verifyCoverageHeading"><i class="fas fa-route"></i> Route Coverage on Web Portal</h3>
+            <h3><i class="fas fa-route"></i> <span id="verifyCoverageHeading">Route Coverage on Web Portal</span></h3>
             <div class="table-responsive">
               <table class="glass-table verify-compact-table">
                 <thead>
@@ -412,16 +412,16 @@ $isAdmin = ($currentUser['role'] === 'admin');
         </div>
 
         <div class="verify-issues-header">
-          <h3 id="verifyIssuesHeading"><i class="fas fa-list-check"></i> Flagged Details &amp; Quick Fix</h3>
+          <h3><i class="fas fa-list-check"></i> <span id="verifyIssuesHeading">Flagged Details &amp; Quick Fix</span></h3>
           <div class="verify-filter-pills" role="group" aria-label="Filter verification issues">
-            <button type="button" class="glass-btn glass-btn-sm active" data-verify-filter="all" onclick="setVerifyIssueFilter('all')">All (<span id="vCntAll">0</span>)</button>
-            <button type="button" class="glass-btn glass-btn-sm" data-verify-filter="error" onclick="setVerifyIssueFilter('error')">Errors (<span id="vCntErr">0</span>)</button>
-            <button type="button" class="glass-btn glass-btn-sm" data-verify-filter="warning" onclick="setVerifyIssueFilter('warning')">Warnings (<span id="vCntWarn">0</span>)</button>
-            <button type="button" class="glass-btn glass-btn-sm" data-verify-filter="info" onclick="setVerifyIssueFilter('info')">Booking / Info (<span id="vCntInfo">0</span>)</button>
+            <button type="button" class="glass-btn glass-btn-sm active" data-verify-filter="all" onclick="setVerifyIssueFilter('all')"><span id="vFilterAllText">All</span> (<span id="vCntAll">0</span>)</button>
+            <button type="button" class="glass-btn glass-btn-sm" data-verify-filter="error" onclick="setVerifyIssueFilter('error')"><span id="vFilterErrText">Errors</span> (<span id="vCntErr">0</span>)</button>
+            <button type="button" class="glass-btn glass-btn-sm" data-verify-filter="warning" onclick="setVerifyIssueFilter('warning')"><span id="vFilterWarnText">Warnings</span> (<span id="vCntWarn">0</span>)</button>
+            <button type="button" class="glass-btn glass-btn-sm" data-verify-filter="info" onclick="setVerifyIssueFilter('info')"><span id="vFilterInfoText">Info</span> (<span id="vCntInfo">0</span>)</button>
           </div>
         </div>
         <div id="verifyIssuesList" class="verify-issues-list" aria-live="polite">
-          <div class="verify-check-idle">Run verification to inspect every schedule, fare stage, ad banner, and live public endpoint.</div>
+          <div class="verify-check-idle" id="verifyIssuesIdle">Run verification to inspect every schedule, fare stage, ad banner, and live public endpoint.</div>
         </div>
       </div>
     </section>
@@ -860,7 +860,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
   <script src="assets/vendor/singlish-to-sinhala-1.3.5/singlish-to-sinhala.min.js"></script>
   <script src="translations.js?v=ui66"></script>
   <script src="dropdowns.js?v=ui66"></script>
-  <script src="admin.js?v=ui70"></script>
+  <script src="admin.js?v=ui71"></script>
   <script src="platform-admin.js?v=6"></script>
   <script src="interface.js?v=ui66"></script>
 </body>

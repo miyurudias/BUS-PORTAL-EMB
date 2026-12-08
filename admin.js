@@ -190,12 +190,27 @@ window.setAdminLanguage = function(lang, notify = true) {
     admTabToolsText: isEn ? 'Backup / Import / Reset' : 'Backup / Import / Reset',
     verifyPanelTitle: isEn ? 'Web & Data Verification' : 'වෙබ් අඩවි සහ දත්ත පරීක්ෂාව (Verify Web)',
     verifyPanelSubtitle: isEn ? 'Live checks for public portal sync, schedules, 2026 fares, ads, and SQLite integrity.' : 'පොදු වෙබ් අඩවිය, කාලසටහන්, 2026 ගාස්තු, දැන්වීම් සහ SQLite දත්ත සමුදාය සජීවීව පරීක්ෂා කරන්න.',
-    verifyRunBtnText: isEn ? 'Run Full Verification' : 'සම්පූර්ණ පරීක්ෂාව අරඹන්න (Run Verification)',
+    verifyRunBtnText: isEn ? 'Run Verification' : 'පරීක්ෂාව අරඹන්න',
     verifyOpenWebText: isEn ? 'Open Web Portal' : 'වෙබ් පිටුව බලන්න',
     vLblWebStatus: isEn ? 'Live Web Sync' : 'වෙබ් සමමුහුර්තකරණය',
     vLblPassed: isEn ? 'Passed Checks' : 'සමත් පරීක්ෂණ',
     vLblWarnings: isEn ? 'Warnings / Notes' : 'අවවාද / සටහන්',
     vLblErrors: isEn ? 'Critical Errors' : 'බරපතළ දෝෂ',
+    vLblWarnHint: isEn ? 'Duplicates, info & expired ads' : 'අනුපිටපත්, සටහන් සහ කල්ඉකුත් දැන්වීම්',
+    vLblErrHint: isEn ? 'Invalid times, fares or missing fields' : 'දෝෂ සහිත වේලාවන්, ගාස්තු හෝ හිස් තැන්',
+    verifyLiveChecksHeading: isEn ? 'Live Web & File Checks' : 'වෙබ් සහ ගොනු පරීක්ෂාවන්',
+    verifyCoverageHeading: isEn ? 'Route Coverage' : 'මාර්ග ආවරණය',
+    vThRoute: isEn ? 'Route' : 'මාර්ගය',
+    vThDep: isEn ? 'Dep.' : 'පිටත්වීම්',
+    vThArr: isEn ? 'Ret.' : 'පැමිණීම්',
+    vThTotal: isEn ? 'Total' : 'මුළු',
+    verifyIssuesHeading: isEn ? 'Flagged Details & Quick Fix' : 'සටහන් සහ ඉක්මන් නිවැරදි කිරීම්',
+    vFilterAllText: isEn ? 'All' : 'සියල්ල',
+    vFilterErrText: isEn ? 'Errors' : 'දෝෂ',
+    vFilterWarnText: isEn ? 'Warnings' : 'අවවාද',
+    vFilterInfoText: isEn ? 'Info' : 'තොරතුරු',
+    verifyChecklistIdle: isEn ? 'Waiting to run verification…' : 'පරීක්ෂාව ආරම්භ කිරීමට රැඳී සිටී…',
+    verifyIssuesIdle: isEn ? 'Click "Run Verification" to inspect schedules, fares, ads, and endpoints.' : 'කාලසටහන්, ගාස්තු, දැන්වීම් සහ පද්ධතිය පරීක්ෂා කිරීමට "පරීක්ෂාව අරඹන්න" ඔබන්න.',
     admTabAccountText: isEn ? 'My account' : 'මගේ ගිණුම',
     adminStaffLabel: isEn ? 'Staff accounts' : 'සේවක ගිණුම්',
     admAddBusBtnText: isEn ? 'Add New Bus' : 'නව බස් රථයක් එක්කරන්න',
@@ -245,6 +260,7 @@ window.setAdminLanguage = function(lang, notify = true) {
 
   renderAdminBusTable();
   renderAdminFareTable();
+  if (typeof renderVerifySnapshot === 'function') renderVerifySnapshot();
   if (notify) {
     showToast(isEn ? 'Switched to English' : 'භාෂාව සිංහලට මාරු කරන ලදී', 'success');
   }
@@ -2175,15 +2191,17 @@ window.setVerifyIssueFilter = function(filter) {
   renderVerifyIssues();
 };
 
+let lastVerifySnapshot = null;
+
 window.runPortalVerification = async function() {
   admState.verifyHasRun = true;
+  const isEn = admState.lang === 'en';
   const runBtn = document.getElementById('runPortalVerifyBtn');
   const checklistEl = document.getElementById('verifyLiveChecklist');
-  const coverageEl = document.getElementById('verifyCoverageBody');
   const issuesEl = document.getElementById('verifyIssuesList');
   if (runBtn) runBtn.disabled = true;
-  if (checklistEl) checklistEl.innerHTML = '<li class="verify-check-idle">Running live checks across web portal, APIs &amp; SQLite...</li>';
-  if (issuesEl) issuesEl.innerHTML = '<div class="verify-check-idle">Inspecting all bus schedules, 2026 fares, and assets...</div>';
+  if (checklistEl) checklistEl.innerHTML = `<li class="verify-check-idle">${isEn ? 'Running live checks across web portal, APIs & SQLite...' : 'වෙබ් පිටුව, API සහ SQLite පරීක්ෂා කරමින් පවතී...'}</li>`;
+  if (issuesEl) issuesEl.innerHTML = `<div class="verify-check-idle">${isEn ? 'Inspecting bus schedules, 2026 fares, and assets...' : 'බස් කාලසටහන්, 2026 ගාස්තු සහ ගොනු පරීක්ෂා කරමින් පවතී...'}</div>`;
 
   try {
     const [verifyRes, indexRes, snapRes, faresRes] = await Promise.all([
@@ -2210,92 +2228,32 @@ window.runPortalVerification = async function() {
     const domIdsPresent = indexRes.ok && requiredIds.every(id => indexHtml.includes(`id="${id}"`));
     const assetsMissing = (verifyData.assetChecks || []).filter(a => !a.ok);
 
-    const liveChecks = [
-      {
-        label: 'SQLite Database Integrity (PRAGMA)',
-        ok: Boolean(verifyData.sqliteOk),
-        status: verifyData.sqliteOk ? 'OK' : String(verifyData.sqliteIntegrity || 'Failed')
-      },
-      {
-        label: 'Public Portal HTML (index.php) Core Widgets',
-        ok: domIdsPresent,
-        status: domIdsPresent ? `HTTP ${indexRes.status} • All Widgets Present` : 'Missing Expected Sections'
-      },
-      {
-        label: 'Admin DB vs Public Web Snapshot Sync',
-        ok: Boolean(snapData?.success && syncMatches),
-        status: syncMatches ? `${pubBuses} Buses • ${pubFares} Fares Synced` : `Mismatch (Web ${pubBuses}/${pubFares} vs DB ${dbBuses}/${dbFares})`
-      },
-      {
-        label: 'Public Fares API (api/fares.php)',
-        ok: Boolean(faresRes.ok && faresData?.success),
-        status: faresData?.success ? `HTTP ${faresRes.status} • Working` : 'API Error'
-      },
-      {
-        label: 'Static Web Assets & Fonts',
-        ok: assetsMissing.length === 0,
-        status: assetsMissing.length === 0
-          ? `${(verifyData.assetChecks || []).length}/${(verifyData.assetChecks || []).length} Verified`
-          : `Missing: ${assetsMissing.map(a => a.file).join(', ')}`
-      }
-    ];
-
-    if (checklistEl) {
-      checklistEl.innerHTML = liveChecks.map(c => `
-        <li>
-          <span class="verify-check-left">
-            <i class="fas ${c.ok ? 'fa-check-circle' : 'fa-times-circle'}" style="color:${c.ok ? '#10b981' : '#ef4444'}"></i>
-            <span>${escapeHtml(c.label)}</span>
-          </span>
-          <span class="verify-badge ${c.ok ? 'verify-badge-ok' : 'verify-badge-err'}">${escapeHtml(c.status)}</span>
-        </li>
-      `).join('');
-    }
-
-    const catLabels = {
-      route03: 'Route 03 (Old Rd)',
-      route122: 'Route 122 (New Rd)',
-      expressway: 'Southern Expressway',
-      route69: 'Route 69 (Kandy / North)',
-      southern: 'Southern Province',
-      uvawellassa: 'Uva Wellassa / East',
-      other: 'Other Long Distance'
+    lastVerifySnapshot = {
+      verifyData,
+      indexStatus: indexRes.status,
+      domIdsPresent,
+      snapOk: Boolean(snapData?.success),
+      pubBuses,
+      pubFares,
+      dbBuses,
+      dbFares,
+      syncMatches,
+      faresOk: Boolean(faresRes.ok && faresData?.success),
+      faresStatus: faresRes.status,
+      assetsMissing,
+      assetsTotal: (verifyData.assetChecks || []).length
     };
-    const coverage = verifyData.categoryCoverage || {};
-    if (coverageEl) {
-      coverageEl.innerHTML = Object.entries(catLabels).map(([key, name]) => {
-        const row = coverage[key] || { from_embilipitiya: 0, to_embilipitiya: 0, total: 0 };
-        return `
-          <tr>
-            <td><strong>${escapeHtml(name)}</strong></td>
-            <td>${row.from_embilipitiya}</td>
-            <td>${row.to_embilipitiya}</td>
-            <td><strong>${row.total}</strong></td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    const passedLiveCount = liveChecks.filter(c => c.ok).length;
-    const errorsCount = (verifyData.counts?.errors ?? 0) + liveChecks.filter(c => !c.ok).length;
-    const warningsCount = verifyData.counts?.warnings ?? 0;
-    const infoCount = verifyData.counts?.info ?? 0;
-
-    document.getElementById('verifyWebSyncVal').textContent = errorsCount === 0 ? 'SYNCED' : `${errorsCount} ISSUE${errorsCount === 1 ? '' : 'S'}`;
-    document.getElementById('verifyLastChecked').textContent = `Checked ${verifyData.checkedAt} • by ${verifyData.checkedBy}`;
-    document.getElementById('verifyPassedVal').textContent = `${passedLiveCount}/${liveChecks.length}`;
-    document.getElementById('verifyCountsSub').textContent = `${dbBuses} buses • ${dbFares} fares • ${verifyData.counts?.bookingBuses ?? 0} booking • ${verifyData.counts?.ads ?? 0} ads`;
-    document.getElementById('verifyWarnVal').textContent = String(warningsCount + infoCount);
-    document.getElementById('verifyErrVal').textContent = String(errorsCount);
 
     verifyLastIssues = Array.isArray(verifyData.issues) ? verifyData.issues : [];
-    document.getElementById('vCntAll').textContent = String(verifyLastIssues.length);
-    document.getElementById('vCntErr').textContent = String(verifyLastIssues.filter(i => i.severity === 'error').length);
-    document.getElementById('vCntWarn').textContent = String(verifyLastIssues.filter(i => i.severity === 'warning').length);
-    document.getElementById('vCntInfo').textContent = String(verifyLastIssues.filter(i => i.severity === 'info').length);
+    renderVerifySnapshot();
 
-    renderVerifyIssues();
-    showToast(errorsCount === 0 ? 'Web portal & data verification completed' : `Verification found ${errorsCount} error(s)`, errorsCount === 0 ? 'success' : 'warning');
+    const errorsCount = (verifyData.counts?.errors ?? 0) + (lastVerifySnapshot.liveErrors ?? 0);
+    showToast(
+      errorsCount === 0
+        ? (isEn ? 'Web portal & data verification completed' : 'වෙබ් පිටුව සහ දත්ත පරීක්ෂාව සාර්ථකව අවසන් විය')
+        : (isEn ? `Verification found ${errorsCount} error(s)` : `පරීක්ෂාවේදී දෝෂ ${errorsCount} ක් හමු විය`),
+      errorsCount === 0 ? 'success' : 'warning'
+    );
   } catch (err) {
     showToast(err.message, 'danger');
     if (checklistEl) checklistEl.innerHTML = `<li class="verify-check-idle">${escapeHtml(err.message)}</li>`;
@@ -2304,16 +2262,129 @@ window.runPortalVerification = async function() {
   }
 };
 
+function renderVerifySnapshot() {
+  if (!lastVerifySnapshot) return;
+  const isEn = admState.lang === 'en';
+  const s = lastVerifySnapshot;
+  const verifyData = s.verifyData;
+  const checklistEl = document.getElementById('verifyLiveChecklist');
+  const coverageEl = document.getElementById('verifyCoverageBody');
+
+  const liveChecks = [
+    {
+      label: isEn ? 'SQLite Database Integrity' : 'SQLite දත්ත සමුදාය',
+      ok: Boolean(verifyData.sqliteOk),
+      status: verifyData.sqliteOk ? (isEn ? 'OK' : 'නිවැරදියි') : String(verifyData.sqliteIntegrity || 'Failed')
+    },
+    {
+      label: isEn ? 'Public Portal Core Widgets' : 'පොදු වෙබ් පිටුවේ කොටස්',
+      ok: s.domIdsPresent,
+      status: s.domIdsPresent ? `HTTP ${s.indexStatus} • ${isEn ? 'OK' : 'සම්පූර්ණයි'}` : (isEn ? 'Missing Sections' : 'කොටස් අඩුයි')
+    },
+    {
+      label: isEn ? 'DB & Web Snapshot Sync' : 'දත්ත සමුදාය සහ වෙබ් සමමුහුර්තය',
+      ok: Boolean(s.snapOk && s.syncMatches),
+      status: s.syncMatches
+        ? (isEn ? `${s.pubBuses} Buses • ${s.pubFares} Fares` : `බස් ${s.pubBuses} • ගාස්තු ${s.pubFares}`)
+        : (isEn ? `Mismatch (${s.pubBuses}/${s.dbBuses})` : `වෙනසක් (${s.pubBuses}/${s.dbBuses})`)
+    },
+    {
+      label: isEn ? 'Public Fares API' : 'පොදු ගාස්තු API',
+      ok: s.faresOk,
+      status: s.faresOk ? `HTTP ${s.faresStatus} • ${isEn ? 'Working' : 'ක්‍රියාත්මකයි'}` : (isEn ? 'Error' : 'දෝෂයකි')
+    },
+    {
+      label: isEn ? 'Static Assets & Fonts' : 'රූප සහ අකුරු ගොනු',
+      ok: s.assetsMissing.length === 0,
+      status: s.assetsMissing.length === 0
+        ? `${s.assetsTotal}/${s.assetsTotal} ${isEn ? 'Verified' : 'තහවුරුයි'}`
+        : `${isEn ? 'Missing' : 'අඩුයි'}: ${s.assetsMissing.map(a => a.file).join(', ')}`
+    }
+  ];
+
+  s.liveErrors = liveChecks.filter(c => !c.ok).length;
+
+  if (checklistEl) {
+    checklistEl.innerHTML = liveChecks.map(c => `
+      <li>
+        <span class="verify-check-left">
+          <i class="fas ${c.ok ? 'fa-check-circle' : 'fa-times-circle'}" style="color:${c.ok ? '#10b981' : '#ef4444'}"></i>
+          <span>${escapeHtml(c.label)}</span>
+        </span>
+        <span class="verify-badge ${c.ok ? 'verify-badge-ok' : 'verify-badge-err'}">${escapeHtml(c.status)}</span>
+      </li>
+    `).join('');
+  }
+
+  const catLabels = isEn ? {
+    route03: 'Route 03 (Old Rd)',
+    route122: 'Route 122 (New Rd)',
+    expressway: 'Expressway',
+    route69: 'Route 69 (Kandy)',
+    southern: 'Southern',
+    uvawellassa: 'Uva Wellassa',
+    other: 'Other Routes'
+  } : {
+    route03: '03 පරණ පාර',
+    route122: '122 අලුත් පාර',
+    expressway: 'අධිවේගී මාර්ගය',
+    route69: '69 මහනුවර',
+    southern: 'දකුණු පළාත',
+    uvawellassa: 'ඌව වෙල්ලස්ස',
+    other: 'වෙනත් දුර ගමන්'
+  };
+  const coverage = verifyData.categoryCoverage || {};
+  if (coverageEl) {
+    coverageEl.innerHTML = Object.entries(catLabels).map(([key, name]) => {
+      const row = coverage[key] || { from_embilipitiya: 0, to_embilipitiya: 0, total: 0 };
+      return `
+        <tr>
+          <td><strong>${escapeHtml(name)}</strong></td>
+          <td>${row.from_embilipitiya}</td>
+          <td>${row.to_embilipitiya}</td>
+          <td><strong>${row.total}</strong></td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  const passedLiveCount = liveChecks.filter(c => c.ok).length;
+  const errorsCount = (verifyData.counts?.errors ?? 0) + s.liveErrors;
+  const warningsCount = verifyData.counts?.warnings ?? 0;
+  const infoCount = verifyData.counts?.info ?? 0;
+
+  document.getElementById('verifyWebSyncVal').textContent = errorsCount === 0
+    ? (isEn ? 'SYNCED' : 'නිවැරදියි')
+    : (isEn ? `${errorsCount} ISSUE${errorsCount === 1 ? '' : 'S'}` : `දෝෂ ${errorsCount}`);
+  document.getElementById('verifyLastChecked').textContent = isEn
+    ? `Checked ${verifyData.checkedAt} • by ${verifyData.checkedBy}`
+    : `පරීක්ෂා කළේ ${verifyData.checkedAt} • ${verifyData.checkedBy}`;
+  document.getElementById('verifyPassedVal').textContent = `${passedLiveCount}/${liveChecks.length}`;
+  document.getElementById('verifyCountsSub').textContent = isEn
+    ? `${s.dbBuses} buses • ${s.dbFares} fares • ${verifyData.counts?.bookingBuses ?? 0} booking • ${verifyData.counts?.ads ?? 0} ads`
+    : `බස් ${s.dbBuses} • ගාස්තු ${s.dbFares} • වෙන්කිරීම් ${verifyData.counts?.bookingBuses ?? 0} • දැන්වීම් ${verifyData.counts?.ads ?? 0}`;
+  document.getElementById('verifyWarnVal').textContent = String(warningsCount + infoCount);
+  document.getElementById('verifyErrVal').textContent = String(errorsCount);
+
+  document.getElementById('vCntAll').textContent = String(verifyLastIssues.length);
+  document.getElementById('vCntErr').textContent = String(verifyLastIssues.filter(i => i.severity === 'error').length);
+  document.getElementById('vCntWarn').textContent = String(verifyLastIssues.filter(i => i.severity === 'warning').length);
+  document.getElementById('vCntInfo').textContent = String(verifyLastIssues.filter(i => i.severity === 'info').length);
+
+  renderVerifyIssues();
+}
+
 function renderVerifyIssues() {
   const listEl = document.getElementById('verifyIssuesList');
   if (!listEl) return;
+  const isEn = admState.lang === 'en';
 
   const filtered = verifyIssueFilter === 'all'
     ? verifyLastIssues
     : verifyLastIssues.filter(i => i.severity === verifyIssueFilter);
 
   if (filtered.length === 0) {
-    listEl.innerHTML = `<div class="verify-check-idle"><i class="fas fa-check-circle" style="color:#10b981"></i> No ${verifyIssueFilter === 'all' ? '' : `${escapeHtml(verifyIssueFilter)} `}issues detected. All checked records look healthy!</div>`;
+    listEl.innerHTML = `<div class="verify-check-idle"><i class="fas fa-check-circle" style="color:#10b981"></i> ${isEn ? 'No issues detected. All checked records look healthy!' : 'කිසිදු දෝෂයක් හමු නොවීය. සියලු දත්ත නිවැරදියි!'}</div>`;
     return;
   }
 
@@ -2321,15 +2392,17 @@ function renderVerifyIssues() {
     const badgeCls = issue.severity === 'error'
       ? 'verify-badge-err'
       : (issue.severity === 'warning' ? 'verify-badge-warn' : 'verify-badge-ok');
-    const sevLabel = issue.severity === 'error' ? 'ERROR' : (issue.severity === 'warning' ? 'WARNING' : 'INFO');
+    const sevLabel = issue.severity === 'error'
+      ? (isEn ? 'ERROR' : 'දෝෂය')
+      : (issue.severity === 'warning' ? (isEn ? 'WARNING' : 'අවවාදය') : (isEn ? 'INFO' : 'තොරතුරු'));
     let actionBtn = '';
     if (issue.type === 'bus' && issue.id) {
-      actionBtn = `<button type="button" class="glass-btn glass-btn-sm" onclick="verifyEditBus(${issue.id})"><i class="fas fa-edit"></i> Edit Bus #${issue.id}</button>`;
+      actionBtn = `<button type="button" class="glass-btn glass-btn-sm" onclick="verifyEditBus(${issue.id})"><i class="fas fa-edit"></i> ${isEn ? `Edit Bus #${issue.id}` : `බස් #${issue.id} සකසන්න`}</button>`;
     } else if (issue.type === 'fare' && issue.record) {
       const idx = verifyLastIssues.indexOf(issue);
-      actionBtn = `<button type="button" class="glass-btn glass-btn-sm" onclick="verifyEditFare(${idx})"><i class="fas fa-edit"></i> Edit Fare #${issue.id}</button>`;
+      actionBtn = `<button type="button" class="glass-btn glass-btn-sm" onclick="verifyEditFare(${idx})"><i class="fas fa-edit"></i> ${isEn ? `Edit Fare #${issue.id}` : `ගාස්තු #${issue.id} සකසන්න`}</button>`;
     } else if (issue.type === 'ad') {
-      actionBtn = `<button type="button" class="glass-btn glass-btn-sm" onclick="switchAdminTab('ads')"><i class="fas fa-rectangle-ad"></i> Open Ads Manager</button>`;
+      actionBtn = `<button type="button" class="glass-btn glass-btn-sm" onclick="switchAdminTab('ads')"><i class="fas fa-rectangle-ad"></i> ${isEn ? 'Open Ads Manager' : 'දැන්වීම් කළමනාකරණය'}</button>`;
     }
     return `
       <div class="verify-issue-row">
