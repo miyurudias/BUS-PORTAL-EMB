@@ -28,7 +28,7 @@ $loggedUser = currentUser();
   <!-- Custom Solid Purple Light/Dark Styles -->
   <link rel="stylesheet" href="styles.css?v=ui68">
 
-  <link rel="stylesheet" href="revamp.css?v=26">
+  <link rel="stylesheet" href="revamp.css?v=27">
 
   <!-- PWA & Mobile Web App Meta -->
   <link rel="manifest" href="manifest.json">

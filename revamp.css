@@ -462,3 +462,52 @@ button.brand-icon-box:hover { transform:scale(1.06); border-color:var(--theme-pr
 @media (max-width:540px) {
   .verify-issue-row { flex-direction:column; align-items:flex-start; }
 }
+
+/* Lock background page scrolling whenever any popup/modal, dialog, or mobile menu is open */
+html:has(.modal-overlay.active),
+html:has(.mini-sidebar.open),
+html:has(dialog[open]),
+body:has(.modal-overlay.active),
+body:has(.mini-sidebar.open),
+body:has(dialog[open]) {
+  overflow:hidden !important;
+  overscroll-behavior:none;
+}
+.sidebar-backdrop.active { touch-action:none; }
+.mini-sidebar.open { overscroll-behavior:contain; }
+.modal-overlay { overscroll-behavior:none; }
+.glass-modal { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+
+@media (max-width:768px) {
+  .modal-overlay {
+    align-items:flex-end;
+    padding:max(.75rem, env(safe-area-inset-top, 0px)) .5rem max(.5rem, env(safe-area-inset-bottom, 0px)) !important;
+    overflow:hidden !important;
+    touch-action:none;
+  }
+  .glass-modal {
+    max-width:none;
+    max-height:calc(100dvh - 1.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+    overflow-y:auto;
+    touch-action:pan-y;
+    border-radius:18px !important;
+    padding:1rem;
+    padding-bottom:calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+  .glass-modal .modal-header {
+    position:sticky;
+    top:-1rem;
+    z-index:6;
+    background:rgba(15, 23, 42, .96);
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
+    margin:-1rem -1rem 1rem;
+    padding:.9rem 1rem .75rem;
+    border-radius:18px 18px 0 0;
+  }
+  [data-theme="light"] .glass-modal .modal-header {
+    background:rgba(255, 255, 255, .97);
+    border-bottom-color:rgba(15, 23, 42, .08);
+  }
+  .glass-modal .modal-close-btn { flex:0 0 auto; min-width:38px; min-height:38px; }
+}
