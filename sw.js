@@ -1,9 +1,9 @@
-// EMB BUSES - Mobile PWA Service Worker (v2.7)
-const CACHE_NAME = 'emb-buses-php-revamp27';
+// EMB BUSES - Mobile PWA Service Worker (v2.8)
+const CACHE_NAME = 'emb-buses-php-revamp28';
 
 const STATIC_ASSETS = [
   './styles.css?v=ui68',
-  './revamp.css?v=23',
+  './revamp.css?v=24',
   './revamp.js?v=20',
   './assets/images/station-hero.jpg',
   './interface.js?v=ui66',

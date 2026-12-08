@@ -221,7 +221,7 @@ body { background:var(--bg-dark); }
 @media (max-width:768px) {
  .advertisement-slot { margin:.75rem 0; }
  .advertisement-slot a,.advertisement-slot > div { border-radius:14px; }
- .advertisement-slot img { width:100%; height:auto; min-height:105px; max-height:260px; object-fit:cover; object-position:center; }
+ .advertisement-slot img { width:100%; height:auto; max-height:260px; object-fit:contain; }
  .advertisement-slot span { top:.4rem; right:.4rem; padding:.14rem .45rem; font-size:.6rem; }
 }
 .fares-ad-slot { display:none; }
