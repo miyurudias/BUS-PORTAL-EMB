@@ -174,6 +174,7 @@ window.setAdminLanguage = function(lang, notify = true) {
   const isEn = lang === 'en';
   const isAdm = window.ADMIN_BOOT?.user?.role === 'admin';
   const map = {
+    adminSummaryLabel: isEn ? 'Overview' : 'දළ විශ්ලේෂණය',
     adminBrandTitleFull: isEn ? 'Admin & Staff Control Panel' : 'පාලන පුවරුව (Admin & Staff Panel)',
     viewPublicBtnText: isEn ? 'View Passenger Portal' : 'මගී ද්වාරය බලන්න',
     adminLogoutText: isEn ? 'Logout' : 'පිටවීම',
@@ -183,14 +184,13 @@ window.setAdminLanguage = function(lang, notify = true) {
     admLblRoute122: isEn ? 'Route 122' : '122 අලුත් පාර',
     admLblFares: isEn ? 'Fare Stages' : 'ගාස්තු සටහන්',
     admTabBusesText: isEn ? 'Manage Bus Schedules' : 'බස් කාලසටහන් කළමනාකරණය',
-    admTabFaresText: isEn ? 'Manage 2026 Fares' : '2026 බස් ගාස්තු කළමනාකරණය',
+    admTabFaresText: isEn ? 'Manage Bus Fares' : 'බස් ගාස්තු කළමනාකරණය',
     admTabToolsText: isEn ? 'Backup / Import / Reset' : 'Backup / Import / Reset',
-    admTabAccountText: isAdm
-      ? (isEn ? 'Accounts & Staff' : 'ගිණුම් සහ සේවක කළමනාකරණය')
-      : (isEn ? 'Change Password' : 'මුරපදය වෙනස් කිරීම'),
+    admTabAccountText: isEn ? 'My account' : 'මගේ ගිණුම',
+    adminStaffLabel: isEn ? 'Staff accounts' : 'සේවක ගිණුම්',
     admAddBusBtnText: isEn ? 'Add New Bus' : 'නව බස් රථයක් එක්කරන්න',
     admAddFareBtnText: isEn ? 'Add Fare Stage' : 'නව ගාස්තුවක් එක්කරන්න',
-    admFaresTitleText: isEn ? '2026 Bus Fares Editor' : '2026 බස් ගාස්තු සංස්කරණය',
+    admFaresTitleText: isEn ? 'Bus Fares Editor' : 'බස් ගාස්තු සංස්කරණය',
     chgUserTitle: isEn ? 'Change My Username' : 'පරිශීලක නාමය වෙනස් කිරීම (Change Username)',
     btnSaveUsernameText: isEn ? 'Update Username' : 'Update Username',
     chgPwdTitle: isEn ? 'Change My Password' : 'මගේ මුරපදය වෙනස් කිරීම',
@@ -252,13 +252,18 @@ window.switchAdminTab = function(tab) {
   window.refreshAdminSinglishPlacement?.();
 };
 
+const adminMobileLayout = window.matchMedia('(max-width: 768px)');
+const adminSummary = document.getElementById('adminSummaryDisclosure');
+adminSummary.open = !adminMobileLayout.matches;
+adminMobileLayout.addEventListener('change', event => { adminSummary.open = !event.matches; });
+
 const adminTabs = [...document.querySelectorAll('[data-admin-tab]')];
 adminTabs.forEach((tab, index) => {
   tab.addEventListener('keydown', event => {
-    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+    if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     const next = event.key === 'Home' ? adminTabs[0] : event.key === 'End' ? adminTabs[adminTabs.length - 1]
-      : adminTabs[(index + (event.key === 'ArrowRight' ? 1 : adminTabs.length - 1)) % adminTabs.length];
+      : adminTabs[(index + (['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : adminTabs.length - 1)) % adminTabs.length];
     next.focus();
     next.click();
   });

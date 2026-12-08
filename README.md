@@ -1,6 +1,6 @@
 php # ඇඹිලිපිටිය බස් සේවා ද්වාරය (Embilipitiya Bus Timetable & Dashboard — PHP + SQLite Edition)
 
-A modern, responsive **PHP + SQLite** web application with a glassmorphism ("glass vibe") interface for bus schedules and 2026 fares passing through the Embilipitiya Central Bus Station (ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ).
+A modern, responsive **PHP + SQLite** web application with a responsive passenger interface and task-focused staff workspace for bus schedules and 2026 fares passing through the Embilipitiya Central Bus Station (ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ).
 
 ---
 
@@ -10,15 +10,18 @@ A modern, responsive **PHP + SQLite** web application with a glassmorphism ("gla
 - **Read-Only Access**: Passengers can view, search (in Sinhala & English), filter, sort, calculate fares, click booking numbers/links, switch themes/languages, and print — without any edit/delete controls exposed.
 - **Server-Side Pagination**: Supports pagination across **Side-by-Side Departures vs Arrivals** columns, **Unified Grid**, and the **2026 Bus Fares Table**, with customizable page size.
 - **Side-by-Side Layout**: Parallel comparison of **Departures from Embilipitiya** and **To Embilipitiya / Returning Trips**.
-- **Real-Time Live Dashboard**: Sri Lanka Time (SLT) clock, Next Bus Upcoming detector, Route 03 vs 122 vs Southern Expressway comparison banner, and Quick Fare Finder calculator.
-- **Theme Colours & Bilingual Engine**: 6 glassmorphic accent themes (**Jade**, **Ocean Blue**, **Amethyst**, **Ruby**, **Amber**, **Cyber Cyan**), Dark/Light toggle, and 1-click **Sinhala / English** switcher.
-- **PWA Support**: Installable on Android & iOS via `manifest.json` and `sw.js`.
+- **Scheduled Departure Dashboard**: Sri Lanka Time (SLT) clock, Next Bus Upcoming detector, Route 03 vs 122 vs Southern Expressway comparison banner, and Quick Fare Finder calculator.
+- **Theme Colours & Bilingual Engine**: purple brand identity, Dark/Light toggle, and 1-click **Sinhala / English** switcher.
+- **PWA Support**: Installable on Android & iOS via `manifest.json` and `sw.js`, with offline timetable snapshots.
+- **Journey tools**: Recent searches, saved trips and routes are stored on the device; trip details can be shared by link. Timetable times are scheduled, not live vehicle tracking.
 
 ### 2. Staff Login & Admin Panel (`login.php` & `admin.php`)
 - **Role-Based Authentication**: Protected PHP sessions with `password_hash()` / `password_verify()`, CSRF tokens, and SQLite-backed accounts (`admin` and `employee` roles).
 - **Bus Schedule Management**: Search, filter, paginate, add, edit, and delete bus schedules directly in SQLite.
 - **2026 Bus Fares Management**: Search, filter by route, paginate, add, edit, and delete official fare stages.
 - **Backup, Import & Reset**: Export SQLite data to JSON, import JSON backups transactionally, or restore factory defaults (Admin only).
+- **Platform Stats (Admin only)**: Counts unique browser visitors and reports those seen in the last five minutes and previously seen visitors. Clearing browser cookies or using another browser creates a new visitor identity.
+- **Ads Manager (Admin only)**: Add, edit, activate or delete banners using an HTTPS/HTTP image URL and an optional destination URL. Choose the home search, fares revision, or shared footer placement; the expiry date is inclusive in Sri Lanka time. Only one banner can be active per placement. Deactivate the existing banner before activating another, including when the existing banner has expired. Recommended banner size is 1600 × 240 px (20:3). The three clearly marked local sample banners can be edited, disabled or deleted in Ads Manager.
 - **Employee Account Management**: Admins can create new employee accounts, activate/deactivate accounts, and reset passwords; any logged-in staff member can change their own password.
 
 ### 3. SQLite Database (`database/bus_portal.sqlite`)
@@ -42,7 +45,7 @@ A modern, responsive **PHP + SQLite** web application with a glassmorphism ("gla
 - `api/users.php` — Password Change & Admin Staff Management API
 - `includes/` — `config.php`, `db.php`, `auth.php`, `translator.php`, `seed_data.php`
 - `database/bus_portal.sqlite` — SQLite Database
-- `styles.css`, `translations.js`, `app.js`, `manifest.json`, `sw.js`, `icons/`
+- `styles.css`, `revamp.css`, `translations.js`, `app.js`, `revamp.js`, `manifest.json`, `sw.js`, `icons/`
 
 ---
 

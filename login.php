@@ -42,7 +42,8 @@ $csrfToken = getCsrfToken();
   <title>සේවක පිවිසුම | Staff Login - EMB BUSES</title>
   <script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}</script>
   <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="styles.css?v=ui52">
+  <link rel="stylesheet" href="styles.css?v=ui66">
+  <link rel="stylesheet" href="revamp.css?v=11">
   <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 </head>
@@ -172,6 +173,6 @@ $csrfToken = getCsrfToken();
         : (english ? 'Show password' : 'මුරපදය පෙන්වන්න'));
     }
   </script>
-  <script src="interface.js?v=ui52"></script>
+  <script src="interface.js?v=ui66"></script>
 </body>
 </html>

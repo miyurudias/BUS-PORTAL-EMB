@@ -29,6 +29,7 @@ function formatBusRow(array $row): array
         'bookingLink' => $row['booking_link'],
         'updatedAt' => $row['updated_at'] ?? '',
         'updatedBy' => $row['updated_by'] ?? '',
+        'searchEn' => $row['search_en'] ?? '',
     ];
 }
 
@@ -42,6 +43,12 @@ function buildBusWhereClause(array $filters, array &$params): string
     } elseif ($tab !== 'all' && $tab !== '') {
         $clauses[] = 'category = :tab';
         $params[':tab'] = $tab;
+    }
+
+    $routeExact = trim((string)($filters['routeExact'] ?? ''));
+    if ($routeExact !== '') {
+        $clauses[] = 'route = :route_exact';
+        $params[':route_exact'] = $routeExact;
     }
 
     $direction = $filters['direction'] ?? 'all';
@@ -76,6 +83,8 @@ function buildBusWhereClause(array $filters, array &$params): string
 function resolveBusOrderBy(string $sort): string
 {
     switch ($sort) {
+        case 'upcoming':
+            return "CASE WHEN time >= '" . date('H:i') . "' THEN 0 ELSE 1 END ASC, time ASC, id ASC";
         case 'destination':
             return 'destination ASC, time ASC, id ASC';
         case 'route':
@@ -222,6 +231,24 @@ function getBusDashboardSummary(PDO $pdo): array
 }
 
 if ($method === 'GET') {
+    if (isset($_GET['uid'])) {
+        $uid = trim((string)$_GET['uid']);
+        if ($uid === '' || strlen($uid) > 200) jsonResponse(['success' => false, 'error' => 'Invalid trip identifier'], 400);
+        $stmt = $pdo->prepare('SELECT * FROM buses WHERE uid = :uid');
+        $stmt->execute([':uid' => $uid]);
+        $row = $stmt->fetch();
+        if (!$row) jsonResponse(['success' => false, 'error' => 'Trip not found'], 404);
+        jsonResponse(['success' => true, 'bus' => formatBusRow($row)]);
+    }
+    if (isset($_GET['id'])) {
+        $id = filter_var($_GET['id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($id === false) jsonResponse(['success' => false, 'error' => 'Invalid trip identifier'], 400);
+        $stmt = $pdo->prepare('SELECT * FROM buses WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+        if (!$row) jsonResponse(['success' => false, 'error' => 'Trip not found'], 404);
+        jsonResponse(['success' => true, 'bus' => formatBusRow($row)]);
+    }
     if (($_GET['snapshot'] ?? '') === '1') {
         $buses = $pdo->query('SELECT * FROM buses ORDER BY time ASC, id ASC')->fetchAll();
         $fares = $pdo->query('SELECT * FROM fares ORDER BY segment ASC, id ASC')->fetchAll();
@@ -232,13 +259,14 @@ if ($method === 'GET') {
             'buses' => array_map('formatBusRow', $buses),
             'fares' => array_map(static fn(array $row): array => [
                 'id' => (int)$row['id'], 'route' => $row['route'], 'segment' => $row['segment'],
-                'type' => $row['type'], 'typeCode' => $row['type_code'], 'fare' => (float)$row['fare'],
+                'type' => $row['type'], 'typeCode' => $row['type_code'], 'fare' => (float)$row['fare'], 'searchEn' => $row['search_en'] ?? '',
             ], $fares),
         ]);
     }
     $mode = $_GET['mode'] ?? 'grid';
     $filters = [
         'tab' => $_GET['tab'] ?? 'all',
+        'routeExact' => $_GET['routeExact'] ?? '',
         'direction' => $_GET['direction'] ?? 'all',
         'service' => $_GET['service'] ?? 'all',
         'operator' => $_GET['operator'] ?? 'all',

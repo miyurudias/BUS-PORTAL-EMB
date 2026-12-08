@@ -1,15 +1,18 @@
 // EMB BUSES - Mobile PWA Service Worker (v2.6)
-const CACHE_NAME = 'emb-buses-php-ui56';
+const CACHE_NAME = 'emb-buses-php-revamp19';
 
 const STATIC_ASSETS = [
-  './styles.css?v=ui56',
-  './interface.js?v=ui56',
-  './dropdowns.js?v=ui56',
+  './styles.css?v=ui67',
+  './revamp.css?v=18',
+  './revamp.js?v=18',
+  './assets/images/station-hero.jpg',
+  './interface.js?v=ui66',
+  './dropdowns.js?v=ui66',
   './fonts/noto-sans-latin.woff2',
   './assets/vendor/singlish-to-sinhala-1.3.5/sinhala-toggle.css',
   './assets/vendor/singlish-to-sinhala-1.3.5/singlish-to-sinhala.min.js',
-  './translations.js?v=ui56',
-  './app.js?v=ui56',
+  './translations.js?v=ui66',
+  './app.js?v=ui68',
   './manifest.json',
   './fonts/AFSandarenu-Regular.ttf',
   './assets/fontawesome/css/all.min.css',
@@ -54,7 +57,8 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('login.php') ||
     url.pathname.endsWith('logout.php') ||
     url.pathname.includes('/api/users.php') ||
-    url.pathname.includes('/api/admin_tools.php')
+    url.pathname.includes('/api/admin_tools.php') ||
+    url.pathname.includes('/api/platform.php')
   ) {
     event.respondWith(fetch(event.request));
     return;
@@ -78,7 +82,10 @@ self.addEventListener('fetch', (event) => {
         }
         return networkResponse;
       }).catch(async (networkError) => {
-        const cached = await caches.match(event.request);
+        let cached = await caches.match(event.request);
+        if (!cached && event.request.mode === 'navigate') {
+          cached = await caches.match(event.request, { ignoreSearch: true }) || await caches.match('./index.php') || await caches.match('./');
+        }
         if (!cached) throw networkError;
         const headers = new Headers(cached.headers);
         headers.set('X-Offline-Cache', 'true');

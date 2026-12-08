@@ -4,7 +4,7 @@ const UI_TRANSLATIONS = {
   si: {
     // Brand & Header
     appTitle: "EMB BUSES",
-    appSubtitle: "ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ • සජීවී කාලසටහන සහ ගාස්තු",
+    appSubtitle: "ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ • නියමිත කාලසටහන සහ ගාස්තු",
     clockTitle: "ශ්‍රී ලංකා වේලාව",
     addBusBtn: "නව බස් රථයක් එක්කරන්න",
     exportBtn: "Export",
@@ -30,11 +30,11 @@ const UI_TRANSLATIONS = {
     compTitle: "කොළඹ දක්වා ගමන් මාර්ග සංසන්දනය",
     compTipBadge: "කාලය සහ මුදල් ඉතිරි කර ගැනීමේ උපදෙස්",
     route03Title: "03 පරණ පාර (Low-Level Road)",
-    route03Badge: "වඩාත් ලාභදායී",
+    route03Badge: "පරණ පාර",
     route122Title: "122 අලුත් පාර (High-Level Road)",
     route122Badge: "හයිලෙවල් හරහා",
     expresswayTitle: "දක්ෂිණ අධිවේගී (Expressway)",
-    expresswayBadge: "වේගවත්ම",
+    expresswayBadge: "අධිවේගී",
     distLabel: "දුර ප්‍රමාණය",
     timeLabel: "සාමාන්‍ය ධාවන කාලය",
     accessLabel: "ප්‍රවේශය",
@@ -49,7 +49,7 @@ const UI_TRANSLATIONS = {
     approxDistExpressway: "215 km",
     accessExpressway: "බරවකුඹුක හරහා",
     approxTimeExpressway: "පැය 2 විනාඩි 15 - 30",
-    noticeText: "<strong>වැදගත් මගී උපදෙස</strong><span>පිටකොටුව දක්වා සම්පූර්ණ ගමන සඳහා සාමාන්‍ය සේවා අතරින් 03 මාර්ගය තෝරාගැනීමෙන්</span><span class=\"advice-savings\"><b><i class=\"far fa-clock\" aria-hidden=\"true\"></i> විනාඩි 30කට වැඩි</b><b><i class=\"fas fa-coins\" aria-hidden=\"true\"></i> රු. 69ක්</b></span><span>122 මාර්ගයට සාපේක්ෂව ඉතිරි කරගත හැක.</span>",
+    noticeText: "<strong>ගමන් සැලසුම් කිරීමේදී</strong><span>ගාස්තු සුරැකි ගාස්තු වාර්තාවලින් පෙන්වයි. ගමන් කාලය සහ දුර ආසන්න අගයන් වේ.</span>",
 
     // Upcoming Main Route Cards & Next Bus Widget
     upRoute03: "03 පරණ පාර",
@@ -76,7 +76,7 @@ const UI_TRANSLATIONS = {
     tabSouthern: "දක්ෂිණ පුරවරය",
     tabUva: "ඌව වෙල්ලස්ස",
     tabOther: "අනෙක් දුර ගමන්",
-    tabFares: "2026 බස් ගාස්තු",
+    tabFares: "බස් ගාස්තු",
     tabBooking: "ආසන වෙන්කිරීම්",
 
     // Search and Filters
@@ -105,7 +105,7 @@ const UI_TRANSLATIONS = {
 
     dirAll: "සියලුම දිශාවන් (All Directions)",
     dirFrom: "ඇඹිලිපිටියෙන් පිටත්වීම් (From Embilipitiya)",
-    dirTo: "ඇඹිලිපිටිය දෙසට / පැමිණීම් (To Embilipitiya)",
+    dirTo: "ඇඹිලිපිටිය දෙසට (To Embilipitiya)",
 
     srvAll: "සියලු සේවා (All Services)",
     srvNormal: "සාමාන්‍ය සේවා (Normal)",
@@ -137,11 +137,11 @@ const UI_TRANSLATIONS = {
     viewModeGrid: "තනි ජාලකය (Unified Grid)",
     departuresColTitle: "ඇඹිලිපිටියෙන් පිටත්වීම් (Departures)",
     departuresColSub: "ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළින් ගමනාන්ත වෙත",
-    arrivalsColTitle: "ඇඹිලිපිටිය දෙසට / පැමිණීම් (To Embilipitiya)",
+    arrivalsColTitle: "ඇඹිලිපිටිය දෙසට (To Embilipitiya)",
     arrivalsColSub: "කොළඹ සහ වෙනත් ආරම්භක ස්ථාන වලින් ඇඹිලිපිටියට",
     busesCountTag: "වාර",
     noDeparturesInTab: "මෙම පෙරහන යටතේ පිටත්වීම් හමු නොවීය",
-    noArrivalsInTab: "මෙම පෙරහන යටතේ පැමිණීම් හමු නොවීය",
+    noArrivalsInTab: "මෙම පෙරහන යටතේ ඇඹිලිපිටිය දෙසට ගමන් හමු නොවීය",
 
     // Card Details
     viaPrefix: "ගමන් මාර්ගය:",
@@ -205,14 +205,14 @@ const UI_TRANSLATIONS = {
     confirmReset: "ඔබ විසින් සිදුකරන ලද සියලු වෙනස්කම් ඉවත්වී මුල් නිල කාලසටහන සහ ගාස්තු යළි පිහිටුවනු ඇත. ඔබට එය තහවුරු කිරීමට අවශ්‍යද?",
 
     // Footer
-    footerLine1: "ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ නිල බස් රථ කාලසටහන සහ ගාස්තු පද්ධතිය • SLTB & NTC Synchronized",
+    footerLine1: "ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ · නියමිත බස් කාලසටහන් සහ ගාස්තු",
     footerLine2: "ලංගම ආසන වෙන්කිරීම සඳහා: sltb.eseat.lk (අමතර ගාස්තුව රු. 110.00) • ජයමිණි ආසන වෙන්කිරීම: jayamini.com"
   },
 
   en: {
     // Brand & Header
     appTitle: "EMB BUSES",
-    appSubtitle: "Embilipitiya Central Bus Station • Live Timetable & Fare Hub",
+    appSubtitle: "Embilipitiya Central Bus Station • Scheduled Timetable & Fare Hub",
     clockTitle: "Sri Lanka Time (SLT)",
     addBusBtn: "Add New Bus",
     exportBtn: "Export",
@@ -238,11 +238,11 @@ const UI_TRANSLATIONS = {
     compTitle: "Colombo Route Comparison",
     compTipBadge: "Time & Money Saving Advice",
     route03Title: "03 Low-Level Road",
-    route03Badge: "Most Economical",
+    route03Badge: "Low-Level",
     route122Title: "122 High-Level Road",
     route122Badge: "Via High-Level",
     expresswayTitle: "Southern Expressway",
-    expresswayBadge: "Fastest",
+    expresswayBadge: "Expressway",
     distLabel: "Distance",
     timeLabel: "Average Travel Time",
     accessLabel: "Highway Access",
@@ -257,7 +257,7 @@ const UI_TRANSLATIONS = {
     approxDistExpressway: "215 km",
     accessExpressway: "Via Barawakumbuka",
     approxTimeExpressway: "2 hrs 15 - 30 mins",
-    noticeText: "<strong>Best value for a full trip to Pettah</strong><span>On normal services, Route 03 can save you</span><span class=\"advice-savings\"><b><i class=\"far fa-clock\" aria-hidden=\"true\"></i> 30+ minutes</b><b><i class=\"fas fa-coins\" aria-hidden=\"true\"></i> Rs. 69</b></span><span>compared with Route 122.</span>",
+    noticeText: "<strong>Planning your journey</strong><span>Fares come from the saved fare records. Travel times and distances are estimates.</span>",
 
     // Upcoming Main Route Cards & Next Bus Widget
     upRoute03: "03 Low-Level Road",
@@ -284,7 +284,7 @@ const UI_TRANSLATIONS = {
     tabSouthern: "Southern Province",
     tabUva: "Uva Wellassa",
     tabOther: "Other Long Distance",
-    tabFares: "2026 Bus Fares",
+    tabFares: "Bus Fares",
     tabBooking: "Seat Booking",
 
     // Search and Filters
@@ -313,7 +313,7 @@ const UI_TRANSLATIONS = {
 
     dirAll: "All Directions",
     dirFrom: "From Embilipitiya",
-    dirTo: "Towards Embilipitiya / Arrivals",
+    dirTo: "Towards Embilipitiya",
 
     srvAll: "All Services",
     srvNormal: "Normal Service",
@@ -329,7 +329,7 @@ const UI_TRANSLATIONS = {
     sortByDestination: "By Destination",
     sortByRoute: "By Route Number",
 
-    resultsFound: "Found <strong>{count}</strong> departures",
+    resultsFound: "Found <strong>{count}</strong> trips",
     loadingData: "Loading schedules from database...",
     perPageLabel: "Per page:",
     prevPage: "Prev",
@@ -345,7 +345,7 @@ const UI_TRANSLATIONS = {
     viewModeGrid: "Unified Grid",
     departuresColTitle: "Departures from Embilipitiya",
     departuresColSub: "Outbound trips from Embilipitiya Central Bus Station",
-    arrivalsColTitle: "Towards Embilipitiya (Arrivals)",
+    arrivalsColTitle: "Towards Embilipitiya",
     arrivalsColSub: "Returning trips from Colombo CBS / Bastian Mw & other cities",
     busesCountTag: "trips",
     noDeparturesInTab: "No scheduled departures matching current filters",
@@ -413,7 +413,7 @@ const UI_TRANSLATIONS = {
     confirmReset: "All your custom edits will be replaced with the official default timetable & fares. Confirm reset?",
 
     // Footer
-    footerLine1: "Embilipitiya Central Bus Station Official Timetable & Fare Hub • Synchronized with SLTB & NTC",
+    footerLine1: "Embilipitiya Central Bus Station · Scheduled Buses and Fares",
     footerLine2: "For SLTB eSeat booking: sltb.eseat.lk (+Rs. 110 fee) • Jayamini booking: jayamini.com"
   }
 };

@@ -253,3 +253,10 @@ The staff login shares the theme and local typography. The authenticated admin w
 - [W3C Web Content Accessibility Guidelines 2.2](https://www.w3.org/TR/WCAG22/) — use the AA criteria for contrast, resize/reflow, focus visibility, semantics, and target sizing; verify the actual rendered controls.
 - [web.dev: Progressive Web Apps](https://web.dev/learn/pwa/progressive-web-apps) — use as the implementation guide for installability and resilient offline experiences.
 - Keep the design review task-based: identify user intent, reduce competing choices, expose state and recovery, and re-test the same journey at each target viewport. Treat visual similarity to another product as inspiration, not as an acceptance criterion.
+
+
+## EMB BUSES 2.0 revamp
+
+The current redesign extends the `dev/ui-ux-2` passenger and staff interface. The desktop passenger shell has labeled, collapsible navigation; the mobile home provides discovery actions and a separate timetable view. Trip details use a desktop drawer or mobile bottom sheet. Saved trips, saved routes and recent searches remain on the device. Shared links identify a trip through the public read API, with offline snapshot fallback. Times are scheduled, and inbound records are labeled as travelling towards Embilipitiya rather than asserting an arrival time.
+
+The admin workspace retains the existing APIs and role protections while presenting personal settings and staff accounts in separate sections. The station hero is a locally served generated illustration; `revamp.css` and `revamp.js` contain the new interface layer and are cached by the service worker.

@@ -15,7 +15,8 @@ $isAdmin = ($currentUser['role'] === 'admin');
   <script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}</script>
   <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="assets/vendor/singlish-to-sinhala-1.3.5/sinhala-toggle.css">
-  <link rel="stylesheet" href="styles.css?v=ui52">
+  <link rel="stylesheet" href="styles.css?v=ui66">
+  <link rel="stylesheet" href="revamp.css?v=18">
   <link rel="icon" type="image/svg+xml" href="icons/logo.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 </head>
@@ -75,6 +76,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
     </header>
 
     <!-- Summary Metrics -->
+    <details class="admin-summary-disclosure" id="adminSummaryDisclosure" open><summary id="adminSummaryLabel">දළ විශ්ලේෂණය</summary>
     <section class="dashboard-grid">
       <div class="stat-card stat-card-blue">
         <div class="stat-icon stat-icon-blue"><i class="fas fa-bus"></i></div>
@@ -112,6 +114,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
         </div>
       </div>
     </section>
+    </details>
 
     <!-- Admin Section Navigation Tabs -->
     <div class="glass-tabs-container">
@@ -122,12 +125,17 @@ $isAdmin = ($currentUser['role'] === 'admin');
         </button>
         <button type="button" class="glass-tab-btn" id="adminTabFares" role="tab" aria-selected="false" aria-controls="panel-fares" tabindex="-1" data-admin-tab="fares" onclick="switchAdminTab('fares')">
           <i class="fas fa-money-bill-wave"></i>
-          <span id="admTabFaresText">2026 බස් ගාස්තු කළමනාකරණය</span>
+          <span id="admTabFaresText">බස් ගාස්තු කළමනාකරණය</span>
         </button>
         <button type="button" class="glass-tab-btn" id="adminTabTools" role="tab" aria-selected="false" aria-controls="panel-tools" tabindex="-1" data-admin-tab="tools" onclick="switchAdminTab('tools')">
           <i class="fas fa-database"></i>
           <span id="admTabToolsText">Backup / Import / Reset</span>
         </button>
+        <?php if ($isAdmin): ?>
+        <button type="button" class="glass-tab-btn" role="tab" aria-selected="false" data-admin-tab="stats" onclick="switchAdminTab('stats')"><i class="fas fa-chart-line"></i> <span data-platform-copy="statsTitle">Platform Stats</span></button>
+        <button type="button" class="glass-tab-btn" role="tab" aria-selected="false" data-admin-tab="ads" onclick="switchAdminTab('ads')"><i class="fas fa-rectangle-ad"></i> <span data-platform-copy="adsTitle">Ads Manager</span></button>
+        <?php endif; ?>
+        <?php if ($isAdmin): ?><button type="button" class="glass-tab-btn" id="adminTabStaff" role="tab" aria-selected="false" aria-controls="panel-staff" tabindex="-1" data-admin-tab="staff" onclick="switchAdminTab('staff')"><i class="fas fa-users"></i><span id="adminStaffLabel">සේවක ගිණුම්</span></button><?php endif; ?>
         <button type="button" class="glass-tab-btn" id="adminTabAccount" role="tab" aria-selected="false" aria-controls="panel-account" tabindex="-1" data-admin-tab="account" onclick="switchAdminTab('account')">
           <i class="fas fa-users-cog"></i>
           <span id="admTabAccountText"><?php echo $isAdmin ? 'ගිණුම් සහ සේවක කළමනාකරණය' : 'මුරපදය වෙනස් කිරීම'; ?></span>
@@ -135,6 +143,24 @@ $isAdmin = ($currentUser['role'] === 'admin');
       </div>
     </div>
 
+    <?php if ($isAdmin): ?>
+    <section id="panel-stats" class="admin-panel-section platform-panel" style="display:none" role="tabpanel">
+      <div class="platform-heading"><span class="platform-heading-icon"><i class="fas fa-chart-line" aria-hidden="true"></i></span><div><h2 data-platform-copy="statsTitle">Platform Stats</h2><p data-platform-copy="statsDescription">Visitors are counted per browser. Active means seen in the last 5 minutes.</p></div></div>
+      <div class="platform-stats" id="platformStats" aria-live="polite">Loading…</div>
+    </section>
+    <section id="panel-ads" class="admin-panel-section platform-panel" style="display:none" role="tabpanel">
+      <div class="platform-heading"><span class="platform-heading-icon"><i class="fas fa-rectangle-ad" aria-hidden="true"></i></span><div><h2 data-platform-copy="adsTitle">Ads Manager</h2><p data-platform-copy="adsDescription">Manage banner images and their display dates.</p></div></div>
+      <form id="adForm" class="ad-form"><input type="hidden" name="id">
+        <label><span data-platform-copy="title">Title</span><input class="glass-input" name="title" required maxlength="120"></label>
+        <label class="ad-url-field"><span data-platform-copy="image">Image URL</span><input class="glass-input" name="image_url" type="text" inputmode="url" required placeholder="https://..." aria-describedby="adSizeHint"></label>
+        <label class="ad-url-field"><span data-platform-copy="destination">Destination URL (optional)</span><input class="glass-input" name="link_url" type="url" placeholder="https://..."></label>
+        <div class="ad-field"><label for="adPlacement" data-platform-copy="placement">Placement</label><select id="adPlacement" class="glass-select" name="placement"><option value="home_top" data-platform-copy="homeSlot">Home · above search</option><option value="fares_top" data-platform-copy="faresSlot">Fares · above fare revision</option><option value="footer" data-platform-copy="footerSlot">Before footer</option></select></div>
+        <label><span data-platform-copy="expiry">Expiry date (inclusive)</span><input class="glass-input" name="expires_at" type="date"></label>
+        <p class="ad-size-hint" id="adSizeHint"><i class="fas fa-image" aria-hidden="true"></i> <span data-platform-copy="sizeHint">Recommended: 1600 × 240 px, wide banner (20:3). Images scale to fit; taller images may be cropped.</span></p>
+        <div class="ad-form-actions"><label class="ad-active"><input type="checkbox" role="switch" name="active" checked><span class="ad-switch-track" aria-hidden="true"></span><span data-platform-copy="active">Active</span></label><div class="ad-action-buttons"><button class="glass-btn glass-btn-primary" type="submit"><i class="fas fa-save" aria-hidden="true"></i><span data-platform-copy="save">Save banner</span></button><button class="glass-btn" type="reset" data-platform-copy="clear">Clear</button></div></div>
+      </form><p id="adMessage" role="status"></p><div id="adList"></div>
+    </section>
+    <?php endif; ?>
     <!-- PANEL 1: Bus Schedules Management -->
     <section id="panel-buses" class="admin-panel-section" role="tabpanel" aria-labelledby="adminTabBuses" tabindex="0">
       <div class="filter-search-panel">
@@ -224,7 +250,7 @@ $isAdmin = ($currentUser['role'] === 'admin');
         <div class="fares-header">
           <h2 class="fares-title">
             <i class="fas fa-coins" style="color: #fbbf24;"></i>
-            <span id="admFaresTitleText">2026 බස් ගාස්තු සංස්කරණය</span>
+            <span id="admFaresTitleText">බස් ගාස්තු සංස්කරණය</span>
           </h2>
           <div class="fares-toolbar">
             <select id="admFareRouteFilter" class="glass-select" aria-label="Filter fares by route">
@@ -357,7 +383,10 @@ $isAdmin = ($currentUser['role'] === 'admin');
           </div>
         </div>
 
-        <?php if ($isAdmin): ?>
+      </div>
+    </section>
+    <?php if ($isAdmin): ?>
+    <section id="panel-staff" class="admin-panel-section" role="tabpanel" aria-labelledby="adminTabStaff" tabindex="0" style="display: none;">
         <!-- Employee Accounts Management (Admin Only) -->
         <div class="fares-panel">
           <div class="fares-header">
@@ -385,9 +414,8 @@ $isAdmin = ($currentUser['role'] === 'admin');
             </table>
           </div>
         </div>
-        <?php endif; ?>
-      </div>
     </section>
+    <?php endif; ?>
 
   </div>
 
@@ -716,9 +744,10 @@ $isAdmin = ($currentUser['role'] === 'admin');
   </script>
   <script>window.SINGLISH_NO_AUTO_INIT = true;</script>
   <script src="assets/vendor/singlish-to-sinhala-1.3.5/singlish-to-sinhala.min.js"></script>
-  <script src="translations.js?v=ui52"></script>
-  <script src="dropdowns.js?v=ui52"></script>
-  <script src="admin.js?v=ui52"></script>
-  <script src="interface.js?v=ui52"></script>
+  <script src="translations.js?v=ui66"></script>
+  <script src="dropdowns.js?v=ui66"></script>
+  <script src="admin.js?v=ui66"></script>
+  <script src="platform-admin.js?v=5"></script>
+  <script src="interface.js?v=ui66"></script>
 </body>
 </html>

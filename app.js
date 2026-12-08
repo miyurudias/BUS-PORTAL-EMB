@@ -2,6 +2,7 @@
 
 const state = {
   activeTab: 'all',
+  routeExact: '',
   searchQuery: '',
   directionFilter: 'all',
   serviceFilter: 'all',
@@ -29,7 +30,7 @@ const state = {
   calculatorFares: []
 };
 
-const filterDraft = { direction: 'all', service: 'all', operator: 'all', sort: 'time', search: '' };
+const filterDraft = { direction: 'all', service: 'all', operator: 'all', sort: 'time', search: '', routeExact: '' };
 
 function syncFilterDraft() {
   filterDraft.direction = document.getElementById('directionFilterSelect')?.value ?? state.directionFilter;
@@ -37,7 +38,8 @@ function syncFilterDraft() {
   filterDraft.operator = document.getElementById('operatorFilterSelect')?.value ?? state.operatorFilter;
   filterDraft.sort = document.getElementById('sortSelect')?.value ?? state.sortBy;
   filterDraft.search = document.getElementById('searchInput')?.value ?? state.searchQuery;
-  const changed = filterDraft.direction !== state.directionFilter || filterDraft.service !== state.serviceFilter || filterDraft.operator !== state.operatorFilter || filterDraft.sort !== state.sortBy || filterDraft.search !== state.searchQuery;
+  filterDraft.routeExact = document.getElementById('filterRouteExact')?.value ?? state.routeExact;
+  const changed = filterDraft.direction !== state.directionFilter || filterDraft.service !== state.serviceFilter || filterDraft.operator !== state.operatorFilter || filterDraft.sort !== state.sortBy || filterDraft.search !== state.searchQuery || filterDraft.routeExact !== state.routeExact;
   const apply = document.getElementById('applyFiltersBtn');
   if (apply) {
     apply.disabled = !changed;
@@ -51,6 +53,7 @@ function applyFilterDraft() {
   state.operatorFilter = filterDraft.operator;
   state.sortBy = filterDraft.sort;
   state.searchQuery = filterDraft.search;
+  state.routeExact = filterDraft.routeExact;
   const searchInput = document.getElementById('searchInput');
   if (searchInput) searchInput.value = filterDraft.search;
   state.gridPage = state.depPage = state.arrPage = 1;
@@ -108,22 +111,61 @@ async function readOfflineSnapshot() {
   return snapshotRequest('readonly', store => store.get('current'));
 }
 
+function offlineTimeMatch(time, input) {
+  const query = input.trim().toLocaleLowerCase().replace(/a\.m\.?/g, 'am').replace(/p\.m\.?/g, 'pm');
+  const ranges = {morning:['04:00','12:00'], ude:['04:00','12:00'], 'උදේ':['04:00','12:00'], 'උදෑසන':['04:00','12:00'], afternoon:['12:00','16:00'], noon:['12:00','16:00'], dawal:['12:00','16:00'], 'දවල්':['12:00','16:00'], evening:['16:00','20:00'], hawasa:['16:00','20:00'], 'හවස':['16:00','20:00'], 'සවස':['16:00','20:00'], night:['20:00','04:00'], midnight:['20:00','04:00'], rae:['20:00','04:00'], 'රෑ':['20:00','04:00'], 'රාත්‍රී':['20:00','04:00']};
+  if (ranges[query]) { const [start,end] = ranges[query]; return start < end ? time >= start && time < end : time >= start || time < end; }
+  const ampm = query.match(/^(\d{1,2})(?:[:.](\d{0,2}))?\s*(am|pm)$/);
+  if (ampm) { let hour = Number(ampm[1]); if (hour < 1 || hour > 12) return null; hour = hour % 12 + (ampm[3] === 'pm' ? 12 : 0); return time.startsWith(`${String(hour).padStart(2,'0')}:${ampm[2] || ''}`); }
+  const clock = query.match(/^(\d{1,2})[:.](\d{0,2})$/);
+  if (!clock) return null;
+  const hour = Number(clock[1]), minute = clock[2]; if (hour > 23 || (minute.length === 2 && Number(minute) > 59)) return null;
+  const hours = [hour]; if (hour > 0 && hour <= 12 && !(clock[1].length === 2 && clock[1][0] === '0')) hours.push(hour === 12 ? 0 : hour + 12);
+  return hours.some(h => time.startsWith(`${String(h).padStart(2,'0')}:${minute}`));
+}
+
+function offlineBusSearchMatch(bus, query) {
+  if (!query) return true;
+  const text = [bus.time, bus.route, bus.routeName, bus.origin, bus.destination, bus.busName, bus.busNumber, bus.operator, bus.serviceType, bus.via, bus.notes, bus.bookingPhone, bus.searchEn].join(' ').toLocaleLowerCase();
+  const boundary = (value, end) => {
+    const match = value.trim().replace(/a\.m\.?/g,'am').replace(/p\.m\.?/g,'pm').match(/^(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?$/);
+    if (!match) return null;
+    let hour = Number(match[1]); const minute = match[2] == null ? (end ? 59 : 0) : Number(match[2]);
+    if (match[3]) { if (hour < 1 || hour > 12) return null; hour = hour % 12 + (match[3] === 'pm' ? 12 : 0); }
+    if (hour > 23 || minute > 59) return null;
+    return `${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}`;
+  };
+  const range = query.match(/^([0-9:.]+\s*(?:[ap]\.?m\.?)?)\s*(?:-|to|–)\s*([0-9:.]+\s*(?:[ap]\.?m\.?)?)$/i);
+  if (range) { const start = boundary(range[1],false), end = boundary(range[2],true); if (start && end) return start <= end ? bus.time >= start && bus.time <= end : bus.time >= start || bus.time <= end; }
+  const time = offlineTimeMatch(bus.time, query); if (time !== null) return time;
+  const compact = query.match(/^([01]\d|2[0-3])([0-5]\d)$/);
+  if (compact) return bus.time.startsWith(`${compact[1]}:${compact[2]}`) || [bus.route,bus.busNumber,bus.bookingPhone].join(' ').toLocaleLowerCase().includes(query);
+  if (/^\d{1,2}$/.test(query)) { const hour = Number(query); const prefix = String(hour).padStart(2,'0') + ':'; const alt = hour > 0 && hour <= 12 && query[0] !== '0' ? String(hour === 12 ? 0 : hour + 12).padStart(2,'0') + ':' : null; return (hour <= 23 && (bus.time.startsWith(prefix) || (alt && bus.time.startsWith(alt)))) || [bus.route,bus.busNumber].join(' ').toLocaleLowerCase().includes(query); }
+  const token = '(?:\\d{1,2}(?:[:.]\\d{0,2})?\\s*(?:am|pm|a\\.m\\.|p\\.m\\.)|\\d{1,2}[:.]\\d{1,2}|morning|afternoon|evening|night|උදේ|දවල්|හවස|රෑ)';
+  const trailing = query.match(new RegExp(`^(.*?)\\s+(${token})$`, 'iu'));
+  const leading = query.match(new RegExp(`^(${token})\\s+(.*)$`, 'iu'));
+  if (trailing || leading) { const timePart = trailing ? trailing[2] : leading[1], textPart = (trailing ? trailing[1] : leading[2]).trim(); const match = offlineTimeMatch(bus.time,timePart); if (match !== null && textPart) return match && text.includes(textPart); }
+  return text.includes(query);
+}
+
 function matchOfflineBuses(snapshot, filters) {
   const query = (filters.search || '').trim().toLocaleLowerCase();
   return snapshot.buses.filter(bus => {
+    if (filters.routeExact && bus.route !== filters.routeExact) return false;
     if (filters.tab === 'booking' && !(bus.bookingPhone || bus.bookingLink)) return false;
     if (filters.tab !== 'all' && filters.tab !== 'booking' && bus.category !== filters.tab) return false;
     if (filters.direction !== 'all' && bus.direction !== filters.direction) return false;
     if (filters.service !== 'all' && bus.serviceType !== filters.service) return false;
     if (filters.operator !== 'all' && bus.operator !== filters.operator) return false;
-    return !query || [bus.time, bus.route, bus.routeName, bus.origin, bus.destination, bus.busName, bus.busNumber, bus.via, bus.notes].join(' ').toLocaleLowerCase().includes(query);
+    return offlineBusSearchMatch(bus, query);
   });
 }
 
 function makeOfflineBusPayload(snapshot, params) {
   const matching = matchOfflineBuses(snapshot, Object.fromEntries(params));
   const sort = params.get('sort');
-  matching.sort((a, b) => sort === 'destination' ? a.destination.localeCompare(b.destination) : sort === 'route' ? a.route.localeCompare(b.route) : a.time.localeCompare(b.time));
+  const localTime = new Date().toLocaleTimeString('en-GB', {timeZone:'Asia/Colombo', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+  matching.sort((a, b) => sort === 'destination' ? a.destination.localeCompare(b.destination) : sort === 'route' ? a.route.localeCompare(b.route) : sort === 'upcoming' ? Number(a.time < localTime) - Number(b.time < localTime) || a.time.localeCompare(b.time) : a.time.localeCompare(b.time));
   const pageData = (items, page, limit) => ({ items: items.slice((page - 1) * limit, page * limit), pagination: { page, limit, total: items.length, totalPages: Math.max(1, Math.ceil(items.length / limit)) } });
   const direction = params.get('direction');
   const mode = params.get('mode');
@@ -138,12 +180,19 @@ function makeOfflineBusPayload(snapshot, params) {
   const summary = buses => ({ total: buses.length, expressway: buses.filter(bus => bus.category === 'expressway').length, route03: buses.filter(bus => bus.category === 'route03').length, route122: buses.filter(bus => bus.category === 'route122').length });
   const categories = ['all', 'route03', 'route122', 'expressway', 'route69', 'southern', 'uvawellassa', 'other'];
   const tabCounts = Object.fromEntries(categories.map(category => [category, snapshot.buses.filter(bus => category === 'all' || bus.category === category).length]));
-  const nearest = buses => buses.filter(bus => bus.time >= new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'})).sort((a,b) => a.time.localeCompare(b.time))[0] || null;
-  const next = nearest(departures);
+  tabCounts.booking = snapshot.buses.filter(bus => String(bus.bookingPhone || '').trim() || String(bus.bookingLink || '').trim()).length;
+  tabCounts.fares = snapshot.fares.length;
+  const nearest = buses => {
+    const sorted = buses.slice().sort((a,b) => a.time.localeCompare(b.time));
+    const now = new Date().toLocaleTimeString('en-GB', {timeZone:'Asia/Colombo', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+    const today = sorted.find(bus => bus.time >= now);
+    return today ? {bus:today, isTomorrow:false} : sorted.length ? {bus:sorted[0], isTomorrow:true} : null;
+  };
+  const next = nearest(snapshot.buses.filter(bus => bus.direction === 'from_embilipitiya'));
   return {
     success: true, mode: sideBySide ? mode : 'grid', stats: summary(snapshot.buses), tabCounts,
-    nextBus: next ? { bus: next, isTomorrow: false } : null,
-    upcomingByRoute: Object.fromEntries(['route03','route122','expressway','route69'].map(category => { const bus = nearest(snapshot.buses.filter(row => row.category === category && row.direction === 'from_embilipitiya')); return [category, bus ? {bus, isTomorrow:false} : null]; })),
+    nextBus: next,
+    upcomingByRoute: Object.fromEntries(['route03','route122','expressway','route69'].map(category => [category, nearest(snapshot.buses.filter(row => row.category === category && row.direction === 'from_embilipitiya'))])),
     totalMatched: matching.length,
     ...(sideBySide ? {departures: pageData(departures, depPage, limit), arrivals: pageData(arrivals, arrPage, limit)} : {items:pageData(items,page,limit).items,pagination:pageData(items,page,limit).pagination})
   };
@@ -156,9 +205,9 @@ async function restoreSnapshotStatus() {
     if (text && (snapshot?.savedAt || snapshot?.updatedAt)) {
       const timestamp = snapshot.savedAt || snapshot.updatedAt.replace(' ', 'T') + '+05:30';
       const label = state.lang === 'en'
-        ? (state.apiOnline === false ? (navigator.onLine ? 'Server unavailable · Saved data' : 'Offline · Saved data') : (navigator.onLine ? 'Online · Data saved' : 'Offline · Data saved'))
-        : (state.apiOnline === false ? (navigator.onLine ? 'සේවාදායකය නොමැත · සුරැකි දත්ත' : 'මාර්ගයෙන් බැහැර · සුරැකි දත්ත') : (navigator.onLine ? 'මාර්ගගත · දත්ත සුරැකි' : 'මාර්ගයෙන් බැහැර · දත්ත සුරැකි'));
-      text.textContent = `${label} ${new Date(timestamp).toLocaleString()}`;
+        ? (state.apiOnline === false ? (navigator.onLine ? 'Server unavailable · Saved data' : 'Offline · Saved data') : (navigator.onLine ? 'Online' : 'Offline · Data saved'))
+        : (state.apiOnline === false ? (navigator.onLine ? 'සේවාදායකය නොමැත · සුරැකි දත්ත' : 'මාර්ගයෙන් බැහැර · සුරැකි දත්ත') : (navigator.onLine ? 'මාර්ගගත' : 'මාර්ගයෙන් බැහැර · දත්ත සුරැකි'));
+      text.textContent = label;
     }
   } catch {}
 }
@@ -166,7 +215,7 @@ async function restoreSnapshotStatus() {
 function syncPublicUrl() {
   const url = new URL(location.href);
   for (const [key, value, initial] of [
-    ['tab', state.activeTab, 'all'], ['q', state.searchQuery.trim(), ''],
+    ['tab', state.activeTab, 'all'], ['q', state.searchQuery.trim(), ''], ['routeExact', state.routeExact, ''],
     ...publicFilters.map(([key, field]) => [key, state[field], key === 'sort' ? 'time' : 'all']),
   ]) {
     if (value === initial) url.searchParams.delete(key);
@@ -176,6 +225,7 @@ function syncPublicUrl() {
 }
 
 let busSearchTimer = null;
+let latestBusRequest = 0;
 let fareSearchTimer = null;
 
 // Initialize App
@@ -199,7 +249,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   syncTabButtonsActive();
 
-  // Ensure Colombo comparison body starts collapsed cleanly
+  // Keep the Colombo comparison details visible on its dedicated section.
   const compBanner = document.getElementById('routeComparisonBanner');
   const compBody = document.getElementById('comparisonBody');
   if (compBanner && compBody) {
@@ -214,6 +264,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   setLanguage(state.lang, false);
   state.searchQuery = urlParams.get('q') || '';
+  state.routeExact = (urlParams.get('routeExact') || '').slice(0, 100);
   document.getElementById('searchInput').value = state.searchQuery;
   for (const [key, field, id] of publicFilters) {
     const select = document.getElementById(id);
@@ -367,8 +418,10 @@ function initClock() {
 
 // Fetch Buses & Summary from PHP/SQLite API
 async function fetchBuses(showLoader = true) {
+  const requestId = ++latestBusRequest;
   syncPublicUrl();
   document.body.classList.toggle('fares-mode', state.activeTab === 'fares');
+  document.body.dataset.publicTab = state.activeTab;
   const container = document.getElementById('timetableContainer');
   const faresSection = document.getElementById('faresSection');
   const headerBar = document.getElementById('timetableHeaderBar');
@@ -394,6 +447,7 @@ async function fetchBuses(showLoader = true) {
   const params = new URLSearchParams({
     mode: state.viewMode,
     tab: state.activeTab,
+    routeExact: state.routeExact,
     direction: state.directionFilter,
     service: state.serviceFilter,
     operator: state.operatorFilter,
@@ -410,6 +464,7 @@ async function fetchBuses(showLoader = true) {
     const res = await fetch(`api/buses.php?${params.toString()}`, { cache: 'no-store' });
     state.apiOnline = res.headers.get('X-Offline-Cache') !== 'true';
     const data = await res.json();
+    if (requestId !== latestBusRequest) return;
     if (!data.success) {
       throw new Error(data.error || 'Failed to load bus schedules');
     }
@@ -421,11 +476,13 @@ async function fetchBuses(showLoader = true) {
     renderBusContent(data);
     updateNetworkStatus();
   } catch (err) {
+    if (requestId !== latestBusRequest) return;
     state.apiOnline = false;
     updateNetworkStatus();
     console.error(err);
     try {
       const snapshot = await readOfflineSnapshot();
+      if (requestId !== latestBusRequest) return;
       if (snapshot) {
         const offlineData = makeOfflineBusPayload(snapshot, params);
         state.lastBusPayload = offlineData;
@@ -479,10 +536,7 @@ function renderUpcomingRoutes(upcomingByRoute) {
 function renderTabCounts(counts) {
   if (!counts) return;
   for (const [key, count] of Object.entries(counts)) {
-    const badge = document.querySelector(`[data-tab-count="${key}"]`);
-    if (badge) {
-      badge.textContent = count;
-    }
+    document.querySelectorAll(`[data-tab-count="${key}"]`).forEach(badge => { badge.textContent = count; });
   }
 }
 
@@ -845,6 +899,7 @@ async function fetchFares() {
     if (!data.success) throw new Error(data.error || 'Failed to load fares');
 
     state.lastFaresPayload = data;
+    if (!state.faresSearch && state.faresRoute === 'all') renderTabCounts({fares: data.pagination?.total ?? 0});
     populateFaresRouteFilter(data.routes || []);
     renderFaresTable(data);
     updateNetworkStatus();
@@ -855,10 +910,11 @@ async function fetchFares() {
     try {
       const snapshot = await readOfflineSnapshot();
       if (!snapshot) throw err;
-      const rows = snapshot.fares.filter(fare => (state.faresRoute === 'all' || fare.route === state.faresRoute) && (!state.faresSearch.trim() || `${fare.route} ${fare.segment} ${fare.type}`.toLocaleLowerCase().includes(state.faresSearch.trim().toLocaleLowerCase())));
+      const rows = snapshot.fares.filter(fare => (state.faresRoute === 'all' || fare.route === state.faresRoute) && (!state.faresSearch.trim() || `${fare.route} ${fare.segment} ${fare.type} ${fare.searchEn || ""}`.toLocaleLowerCase().includes(state.faresSearch.trim().toLocaleLowerCase())));
       const page = Math.min(state.faresPage, Math.max(1, Math.ceil(rows.length / state.faresPerPage)));
       const items = rows.slice((page - 1) * state.faresPerPage, page * state.faresPerPage);
       state.lastFaresPayload = { items, pagination: { page, limit: state.faresPerPage, total: rows.length, totalPages: Math.max(1, Math.ceil(rows.length / state.faresPerPage)) } };
+      renderTabCounts({fares: snapshot.fares.length});
       populateFaresRouteFilter([...new Set(snapshot.fares.map(fare => fare.route))]);
       renderFaresTable(state.lastFaresPayload);
       state.calculatorFares = snapshot.fares;
@@ -943,10 +999,29 @@ async function loadCalculatorFares() {
     state.apiOnline = false;
     updateNetworkStatus();
     console.warn('Could not load calculator fares:', err);
+    try { const snapshot = await readOfflineSnapshot(); if (snapshot?.fares) { state.calculatorFares = snapshot.fares; initFareCalculator(); } } catch {}
   }
 }
 
+function renderComparisonFares() {
+  const fares = state.calculatorFares;
+  const fare = (route, segment, type) => fares.find(row => row.route === route && row.segment === segment && row.type === type);
+  const colombo = 'කොළඹ - ඇඹිලිපිටිය';
+  const values = {
+    route03NormalVal: fare('3-1', colombo, 'Normal'), route03SemiVal: fare('3-1', colombo, 'Semi-Luxury'),
+    route122NormalVal: fare('122/210', colombo, 'Normal'), route122SemiVal: fare('122/210', colombo, 'Semi-Luxury'),
+    expresswayMakumburaVal: fare('EX', 'ඇඹිලිපිටිය - මාකුඹුර (අධිවේගී)', 'Expressway'),
+    expresswayColomboVal: fare('EX', 'ඇඹිලිපිටිය - කොළඹ (අධිවේගී)', 'Expressway')
+  };
+  const format = row => row && Number.isFinite(Number(row.fare)) ? `Rs. ${Number(row.fare).toLocaleString('en-LK', {maximumFractionDigits:2})}` : '—';
+  Object.entries(values).forEach(([id,row]) => setText(id,format(row)));
+  setText('compareMini03',format(values.route03NormalVal));
+  setText('compareMini122',format(values.route122NormalVal));
+  setText('compareMiniEX',format(values.expresswayColomboVal));
+}
+
 function initFareCalculator() {
+  renderComparisonFares();
   const calcSelect = document.getElementById('calcDestinationSelect');
   const t = UI_TRANSLATIONS[state.lang];
   if (!calcSelect) return;
@@ -977,9 +1052,9 @@ function updateCalculatorDisplay(selected) {
   const acFareEl = document.getElementById('calcAcFare');
 
   if (!selected) {
-    if (normalFareEl) normalFareEl.textContent = 'Rs. 0.00';
-    if (semiFareEl) semiFareEl.textContent = 'Rs. 0.00';
-    if (acFareEl) acFareEl.textContent = 'Rs. 0.00';
+    if (normalFareEl) normalFareEl.textContent = '—';
+    if (semiFareEl) semiFareEl.textContent = '—';
+    if (acFareEl) acFareEl.textContent = '—';
     return;
   }
 
@@ -1024,6 +1099,8 @@ window.setLanguage = function(lang, showNotification = true) {
     renderFaresTable(state.lastFaresPayload);
   }
   initFareCalculator();
+  updateActiveFilterBadge();
+  updateNetworkStatus();
 
   if (showNotification) {
     showToast(lang === 'si' ? 'භාෂාව සිංහලට මාරු කරන ලදී' : 'Language switched to English', 'success');
@@ -1123,11 +1200,7 @@ function applyLanguageUI() {
   setText('chipEveningText', t.chipEvening);
   setText('chipNightText', t.chipNight);
 
-  const compBanner = document.getElementById('routeComparisonBanner');
-  const isCollapsed = compBanner ? compBanner.classList.contains('is-collapsed') : true;
-  setText('compToggleText', isCollapsed ? t.compDetailsBtn : t.compHideBtn);
-
-  setText('mobAllText', t.mobAll);
+  setText('mobAllText', state.lang === 'en' ? 'Buses' : 'බස් රථ');
   setText('mob03Text', t.mob03);
   setText('mob122Text', t.mob122);
   setText('mobExText', t.mobEx);
@@ -1162,6 +1235,7 @@ function applyLanguageUI() {
   ]);
   updateSelectOptions('sortSelect', [
     { value: 'time', label: t.sortByTime },
+    { value: 'upcoming', label: state.lang === 'en' ? 'Next scheduled first' : 'මීළඟ නියමිත ගමන් පළමුව' },
     { value: 'destination', label: t.sortByDestination },
     { value: 'route', label: t.sortByRoute }
   ]);
@@ -1272,6 +1346,7 @@ window.resetFilters = function() {
   const t = UI_TRANSLATIONS[state.lang];
   if (document.getElementById('applyFiltersBtn') && document.getElementById('filterModal')?.classList.contains('active')) {
     document.getElementById('searchInput').value = '';
+    document.getElementById('filterRouteExact').value = '';
     document.querySelectorAll('.time-chip-btn').forEach(btn => btn.classList.remove('active'));
     document.getElementById('directionFilterSelect').value = 'all';
     document.getElementById('serviceFilterSelect').value = 'all';
@@ -1281,6 +1356,7 @@ window.resetFilters = function() {
     return;
   }
   state.searchQuery = '';
+  state.routeExact = '';
   state.directionFilter = 'all';
   state.serviceFilter = 'all';
   state.operatorFilter = 'all';
@@ -1318,6 +1394,7 @@ window.toggleSidebar = function(force) {
 
 // Filter Popup Modal Controls
 window.openFilterModal = function() {
+  document.getElementById('filterRouteExact').value = state.routeExact;
   syncFilterDraft();
   document.getElementById('filterModal')?.classList.add('active');
   const initial = document.querySelector('#filterModal .themed-select-trigger[data-dialog-initial-focus]');
@@ -1334,6 +1411,13 @@ function updateActiveFilterBadge() {
   const quickDirection = document.getElementById('quickDirection');
   if (quickDirection) quickDirection.value = state.directionFilter;
   let count = 0;
+  if (state.routeExact) count++;
+  const routeChip = document.getElementById('selectedRouteFilter');
+  if (routeChip) {
+    routeChip.hidden = !state.routeExact;
+    document.getElementById('selectedRouteText').textContent = `${state.lang === 'en' ? 'Route' : 'මාර්ගය'} ${state.routeExact}`;
+    document.getElementById('clearSelectedRoute').setAttribute('aria-label', state.lang === 'en' ? 'Clear selected route' : 'තෝරාගත් මාර්ගය ඉවත් කරන්න');
+  }
   if (state.directionFilter !== 'all') count++;
   if (state.serviceFilter !== 'all') count++;
   if (state.operatorFilter !== 'all') count++;
@@ -1353,24 +1437,26 @@ function updateActiveFilterBadge() {
   }
 }
 
-// Collapsible Route Comparison Toggle
+// Expand or collapse the Colombo route comparison details.
 window.toggleComparisonBanner = function(event) {
-  if (event && event.stopPropagation) {
-    event.stopPropagation();
-  }
+  event?.stopPropagation?.();
   const banner = document.getElementById('routeComparisonBanner');
   const body = document.getElementById('comparisonBody');
+  const button = document.getElementById('compToggleBtn');
+  const label = document.getElementById('compToggleText');
   const icon = document.getElementById('compToggleIcon');
-  const t = UI_TRANSLATIONS[state.lang];
-  if (!banner) return;
-  const nowCollapsed = banner.classList.toggle('is-collapsed');
-  if (body) {
-    body.hidden = nowCollapsed;
+  if (!banner || !body) return;
+
+  const collapsed = banner.classList.toggle('is-collapsed');
+  body.hidden = collapsed;
+  button?.setAttribute('aria-expanded', String(!collapsed));
+  if (label) {
+    label.dataset.copy = collapsed ? 'compare' : 'hideComparison';
+    label.textContent = state.lang === 'en'
+      ? (collapsed ? 'Compare' : 'Hide')
+      : (collapsed ? 'සසඳන්න' : 'හකුළන්න');
   }
-  setText('compToggleText', nowCollapsed ? t.compDetailsBtn : t.compHideBtn);
-  if (icon) {
-    icon.className = nowCollapsed ? 'fas fa-chevron-down' : 'fas fa-chevron-up';
-  }
+  if (icon) icon.className = collapsed ? 'fas fa-chevron-down' : 'fas fa-chevron-up';
 };
 
 function syncTabButtonsActive() {
@@ -1391,8 +1477,12 @@ window.goHome = function() {
 };
 
 // Quick Select Category Tab (from sidebar, upcoming route cards, or mobile bottom bar)
-window.quickSelectTab = function(tabName) {
+window.quickSelectTab = function(tabName, routeExact = '') {
+  document.body.classList.remove('desktop-compare');
   state.activeTab = tabName || 'all';
+  document.body.dataset.publicTab = state.activeTab;
+  state.routeExact = routeExact;
+  updateActiveFilterBadge();
   state.gridPage = 1;
   state.depPage = 1;
   state.arrPage = 1;
@@ -1409,6 +1499,7 @@ window.quickSelectTab = function(tabName) {
 };
 
 window.mobileNavSelect = function(tabName) {
+  document.body.classList.remove('mobile-buses', 'mobile-compare');
   quickSelectTab(tabName);
   const target = tabName === 'fares'
     ? document.getElementById('faresSection')
@@ -1419,6 +1510,8 @@ window.mobileNavSelect = function(tabName) {
 window.focusMobileSearch = function() {
   if (state.activeTab === 'fares') {
     const fInput = document.getElementById('faresSearchInput');
+    const fareList = document.getElementById('fareListDisclosure');
+    if (fareList) fareList.open = true;
     if (fInput) {
       fInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
       setTimeout(() => fInput.focus(), 300);
@@ -1434,7 +1527,10 @@ window.focusMobileSearch = function() {
 
 function syncMobileNavActive() {
   document.querySelectorAll('.mob-nav-btn[data-mob-tab]').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-mob-tab') === state.activeTab);
+    const tab = btn.getAttribute('data-mob-tab');
+    const isDashboardTab = tab === 'buses' || tab === 'compare';
+    const activeDashboardTab = document.body.classList.contains(`mobile-${tab}`);
+    btn.classList.toggle('active', isDashboardTab ? activeDashboardTab : tab === state.activeTab);
   });
 }
 
@@ -1627,6 +1723,13 @@ function escapeHtml(str) {
 // ==========================================================================
 let deferredInstallPrompt = null;
 
+function setInstallAvailable(available) {
+  const button = document.getElementById('installAppBtn');
+  const promo = document.getElementById('installPromo');
+  if (button) button.style.display = available ? 'inline-flex' : 'none';
+  if (promo) promo.hidden = !available;
+}
+
 function initPWA() {
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
@@ -1657,17 +1760,19 @@ function initPWA() {
     });
   }
 
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (isIOS && !standalone) setInstallAvailable(true);
+
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
-    const installBtn = document.getElementById('installAppBtn');
-    if (installBtn) installBtn.style.display = 'inline-flex';
+    setInstallAvailable(true);
   });
 
   window.addEventListener('appinstalled', () => {
     deferredInstallPrompt = null;
-    const installBtn = document.getElementById('installAppBtn');
-    if (installBtn) installBtn.style.display = 'none';
+    setInstallAvailable(false);
     const t = UI_TRANSLATIONS[state.lang];
     showToast(t.toastAppInstalled, 'success');
   });
@@ -1682,11 +1787,10 @@ window.triggerAppInstall = function() {
         showToast(t.toastAppInstalled, 'success');
       }
       deferredInstallPrompt = null;
-      const installBtn = document.getElementById('installAppBtn');
-      if (installBtn) installBtn.style.display = 'none';
+      setInstallAvailable(false);
     });
   } else {
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (isIOS) {
       alert(state.lang === 'si'
         ? "iPhone / iPad වලදී:\n1. Safari බ්‍රවුසරයේ 'Share' බොත්තම ඔබන්න.\n2. ඉන්පසු 'Add to Home Screen' තෝරා Install කරගන්න."

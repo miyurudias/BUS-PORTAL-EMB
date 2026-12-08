@@ -26,7 +26,9 @@ $loggedUser = currentUser();
   <link rel="stylesheet" href="assets/vendor/singlish-to-sinhala-1.3.5/sinhala-toggle.css">
 
   <!-- Custom Solid Purple Light/Dark Styles -->
-  <link rel="stylesheet" href="styles.css?v=ui56">
+  <link rel="stylesheet" href="styles.css?v=ui67">
+
+  <link rel="stylesheet" href="revamp.css?v=18">
 
   <!-- PWA & Mobile Web App Meta -->
   <link rel="manifest" href="manifest.json">
@@ -64,28 +66,31 @@ $loggedUser = currentUser();
       </div>
     </div>
 
+    <button type="button" class="sidebar-collapse" id="sidebarCollapse" aria-controls="appSidebar" aria-label="Collapse navigation" aria-expanded="true"><i class="fas fa-bars" aria-hidden="true"></i></button>
     <!-- Main View Buttons (Moved from Route Tabs Bar) -->
     <button type="button" class="sidebar-btn active" id="sbAllBtn" data-sidebar-tab="all" onclick="quickSelectTab('all')" title="සියලුම බස් රථ / All Buses">
       <i class="fas fa-layer-group"></i>
       <span class="sidebar-btn-label" id="sbAllLabel">සියල්ල</span>
-      <span class="sidebar-count-pill" data-tab-count="all">0</span>
+      <span class="sidebar-count-pill" data-tab-count="all">—</span>
     </button>
 
-    <button type="button" class="sidebar-btn" id="sbFaresBtn" data-sidebar-tab="fares" onclick="quickSelectTab('fares')" title="2026 බස් ගාස්තු / 2026 Bus Fares">
+    <button type="button" class="sidebar-btn" id="sbFaresBtn" data-sidebar-tab="fares" onclick="quickSelectTab('fares')" title="බස් ගාස්තු / Bus Fares">
       <i class="fas fa-money-bill-wave"></i>
       <span class="sidebar-btn-label" id="sbFaresLabel">බස් ගාස්තු</span>
-      <span class="sidebar-count-pill" data-tab-count="fares">0</span>
+      <span class="sidebar-count-pill" data-tab-count="fares">—</span>
     </button>
 
     <button type="button" class="sidebar-btn" id="sbBookingBtn" data-sidebar-tab="booking" onclick="quickSelectTab('booking')" title="ආසන වෙන්කිරීම් / Seat Booking">
       <i class="fas fa-phone-alt"></i>
       <span class="sidebar-btn-label" id="sbBookingLabel">වෙන්කිරීම්</span>
-      <span class="sidebar-count-pill" data-tab-count="booking">0</span>
+      <span class="sidebar-count-pill" data-tab-count="booking">—</span>
     </button>
 
+    <button type="button" class="sidebar-btn" data-discover="compare"><i class="fas fa-scale-balanced" aria-hidden="true"></i><span class="sidebar-btn-label" data-copy="compare">සසඳන්න</span></button>
     <div class="sidebar-divider"></div>
 
     <!-- Language Toggle Button -->
+    <section class="saved-journeys" id="savedJourneys" hidden tabindex="-1" aria-live="polite"></section>
     <button type="button" class="sidebar-btn" id="sidebarLangBtn" onclick="toggleLanguage()" title="භාෂාව වෙනස් කරන්න / Change Language">
       <span class="sidebar-lang-code" id="sidebarLangCode">EN</span>
       <span class="sidebar-btn-label" id="sbLangLabel">English</span>
@@ -113,6 +118,11 @@ $loggedUser = currentUser();
 
     <div class="sidebar-divider"></div>
 
+    <section class="install-promo" id="installPromo" hidden>
+      <img src="icons/icon-192.png" alt="" width="52" height="52">
+      <div><strong data-copy="installTitle">EMB BUSES ඇප් එක</strong><p data-copy="installDescription">ඔබේ ගමන් තොරතුරු පහසුවෙන් ලබාගන්න.</p></div>
+      <button type="button" class="glass-btn glass-btn-primary" onclick="triggerAppInstall()" data-copy="install">ස්ථාපනය කරන්න</button>
+    </section>
     <!-- Staff Login / Admin Panel / Logout -->
     <?php if ($loggedUser !== null): ?>
       <a href="admin.php" class="sidebar-btn sidebar-btn-accent" title="පාලන පුවරුව / Admin Panel">
@@ -146,7 +156,7 @@ $loggedUser = currentUser();
             <h1 class="brand-title" id="brandTitle">EMB BUSES</h1>
             <div class="brand-subtitle" id="brandSubtitle">
               <i class="fas fa-map-marker-alt" style="color: #f87171;"></i>
-              <span class="brand-subtitle-full">ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ • සජීවී කාලසටහන සහ ගාස්තු</span>
+              <span class="brand-subtitle-full" id="brandSubtitleFull">ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ • නියමිත කාලසටහන සහ ගාස්තු</span>
               <span class="brand-subtitle-mobile" id="brandSubtitleMobile">ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ</span>
             </div>
           </div>
@@ -167,6 +177,15 @@ $loggedUser = currentUser();
         </div>
       </header>
 
+    <div class="offline-banner" id="offlineBanner" role="status" hidden><i class="fas fa-wifi" aria-hidden="true"></i><span id="offlineBannerText"></span></div>
+    <section class="journey-hero" aria-labelledby="journeyHeroTitle">
+      <div class="journey-hero-copy">
+        <span class="journey-eyebrow" data-copy="heroEyebrow">EMB BUSES · ඇඹිලිපිටිය</span>
+        <h2 id="journeyHeroTitle" data-copy="heroTitle">ඔබේ ගමන සැලසුම් කරන්න</h2>
+        <p data-copy="heroDescription">ඇඹිලිපිටියෙන් බස් කාලසටහන්, ගාස්තු සහ ගමන් විස්තර එකම තැනකින්.</p>
+      </div>
+    </section>
+    <div class="advertisement-slot" data-ad-slot="home_top"></div>
     <section class="filter-search-panel filter-search-compact">
       <div class="search-row">
         <div class="search-input-wrapper" id="searchInputWrapper">
@@ -183,7 +202,18 @@ $loggedUser = currentUser();
           <i class="fas fa-times"></i>
         </button>
       </div>
+      <div class="selected-route-filter" id="selectedRouteFilter" hidden><span id="selectedRouteText"></span><button type="button" id="clearSelectedRoute" aria-label="Clear selected route">×</button></div>
     </section>
+
+      <section class="discovery-actions" aria-label="Quick actions">
+        <h2 data-copy="quickActions">ඉක්මන් සේවා</h2>
+        <div class="discovery-action-grid">
+          <button type="button" data-discover="buses"><i class="far fa-calendar-alt" aria-hidden="true"></i><span data-copy="buses">බස් රථ</span></button>
+          <button type="button" data-discover="fares"><i class="fas fa-coins" aria-hidden="true"></i><span data-copy="fares">ගාස්තු</span></button>
+          <button type="button" data-discover="compare"><i class="fas fa-scale-balanced" aria-hidden="true"></i><span data-copy="compare">සසඳන්න</span></button>
+          <button type="button" data-discover="booking"><i class="fas fa-ticket" aria-hidden="true"></i><span data-copy="booking">වෙන්කිරීම්</span></button>
+        </div>
+      </section>
 
       <aside class="help-invitation" id="helpInvitation" hidden>
         <span class="help-invitation-icon" aria-hidden="true"><i class="fas fa-route"></i></span>
@@ -212,7 +242,7 @@ $loggedUser = currentUser();
         </div>
       </div>
 
-      <!-- Upcoming Bus by Main Route Cards (Non-scrolling responsive grid) -->
+      <!-- Upcoming Bus by Main Route Cards -->
       <section class="upcoming-routes-grid" id="upcomingRoutesGrid" aria-label="Upcoming Bus by Main Route">
         <button type="button" class="upcoming-route-card up-card-blue" onclick="quickSelectTab('route03')">
           <span class="up-route-emblem" aria-hidden="true"><i class="fas fa-route"></i></span>
@@ -259,147 +289,42 @@ $loggedUser = currentUser();
         </button>
       </section>
 
-      <!-- Collapsible Compact Route Comparison Bar -->
-      <section class="route-comparison-banner is-collapsed" id="routeComparisonBanner">
-        <div class="comparison-header comparison-toggle-bar" onclick="toggleComparisonBanner(event)">
-          <div class="comparison-title-group">
-            <div class="comparison-title" id="compTitle">
-              <i class="fas fa-balance-scale"></i>
-              <span id="compTitleText">කොළඹ දක්වා ගමන් මාර්ග සංසන්දනය</span>
-            </div>
-            <div class="comp-mini-summary">
-              <span class="mini-pill"><strong>03:</strong> Rs.724 (4h45m)</span>
-              <span class="mini-pill"><strong>122:</strong> Rs.793 (5h15m)</span>
-              <span class="mini-pill mini-pill-ex"><strong>EX:</strong> Rs.1850 (2h15m • 215 km)</span>
-            </div>
-          </div>
-          <div class="comparison-actions">
-            <span class="tip-badge comp-hide-sm">
-              <i class="fas fa-piggy-bank"></i>
-              <span id="compTipBadgeText">කාලය සහ මුදල් ඉතිරි කර ගැනීමේ උපදෙස්</span>
-            </span>
-            <button type="button" class="glass-btn glass-btn-sm" id="compToggleBtn" onclick="toggleComparisonBanner(event)">
-              <span id="compToggleText">විස්තර</span> <i class="fas fa-chevron-down" id="compToggleIcon"></i>
-            </button>
-          </div>
-        </div>
-
-        <div class="comparison-collapsible-body" id="comparisonBody">
-          <div class="comparison-grid">
-            <!-- Route 03 Low-Level Road Card -->
-            <div class="compare-card highlight compare-card-budget">
-              <div class="compare-card-title">
-                <span style="color: var(--theme-primary);" id="route03TitleText">03 පරණ පාර (Low-Level Road)</span>
-                <span class="badge badge-normal" id="route03BadgeText" style="background: rgba(var(--theme-primary-rgb), 0.2); color: var(--theme-primary);">වඩාත් ලාභදායී</span>
-              </div>
-              <div class="compare-stats-row">
-                <div class="compare-stat-item">
-                  <span class="compare-stat-label"><i class="fas fa-route" aria-hidden="true"></i><span id="route03DistLabel">දුර ප්‍රමාණය</span></span>
-                  <strong id="route03DistVal">165 km</strong>
-                </div>
-                <div class="compare-stat-item">
-                  <span class="compare-stat-label"><i class="far fa-clock" aria-hidden="true"></i><span id="route03TimeLabel">සාමාන්‍ය ධාවන කාලය</span></span>
-                  <strong id="route03TimeVal">පැය 4 විනාඩි 45</strong>
-                </div>
-              </div>
-              <div class="compare-fare-row">
-                <span class="compare-fare-option"><span id="route03NormalLabel">සාමාන්‍ය:</span> <strong class="fare-chip" id="route03NormalVal">රු. 724.00</strong></span>
-                <span class="compare-fare-option"><span id="route03SemiLabel">අර්ධ සුඛෝපභෝගී:</span> <strong class="fare-chip" id="route03SemiVal" style="color: #fbbf24;">රු. 1086.00</strong></span>
-              </div>
-            </div>
-
-            <!-- Route 122 High-Level Road Card -->
-            <div class="compare-card compare-card-highlevel">
-              <div class="compare-card-title">
-                <span style="color: #cbd5e1;" id="route122TitleText">122 අලුත් පාර (High-Level Road)</span>
-                <span class="badge badge-normal" id="route122BadgeText">හයිලෙවල් හරහා</span>
-              </div>
-              <div class="compare-stats-row">
-                <div class="compare-stat-item">
-                  <span class="compare-stat-label"><i class="fas fa-route" aria-hidden="true"></i><span id="route122DistLabel">දුර ප්‍රමාණය</span></span>
-                  <strong id="route122DistVal">175 km</strong>
-                </div>
-                <div class="compare-stat-item">
-                  <span class="compare-stat-label"><i class="far fa-clock" aria-hidden="true"></i><span id="route122TimeLabel">සාමාන්‍ය ධාවන කාලය</span></span>
-                  <strong id="route122TimeVal">පැය 5 විනාඩි 15</strong>
-                </div>
-              </div>
-              <div class="compare-fare-row">
-                <span class="compare-fare-option"><span id="route122NormalLabel">සාමාන්‍ය:</span> <strong class="fare-chip" id="route122NormalVal">රු. 793.00</strong></span>
-                <span class="compare-fare-option"><span id="route122SemiLabel">අර්ධ සුඛෝපභෝගී:</span> <strong class="fare-chip" id="route122SemiVal" style="color: #fbbf24;">රු. 1190.00</strong></span>
-              </div>
-            </div>
-
-            <!-- Expressway Card -->
-            <div class="compare-card compare-card-expressway">
-              <div class="compare-card-title">
-                <span style="color: #34d399;" id="expresswayTitleText">දක්ෂිණ අධිවේගී (Expressway)</span>
-                <span class="badge badge-expressway" id="expresswayBadgeText">වේගවත්ම</span>
-              </div>
-              <div class="compare-access-route"><i class="fas fa-location-dot" aria-hidden="true"></i><span id="expresswayAccessLabel">ප්‍රවේශය</span><strong id="expresswayAccessVal">බරවකුඹුක හරහා</strong></div>
-              <div class="compare-stats-row">
-                <div class="compare-stat-item">
-                  <span class="compare-stat-label"><i class="fas fa-route" aria-hidden="true"></i><span id="expresswayDistLabel">දුර ප්‍රමාණය</span></span>
-                  <strong id="expresswayDistVal">215 km</strong>
-                </div>
-                <div class="compare-stat-item">
-                  <span class="compare-stat-label"><i class="far fa-clock" aria-hidden="true"></i><span id="expresswayTimeLabel">සාමාන්‍ය ධාවන කාලය</span></span>
-                  <strong id="expresswayTimeVal">පැය 2 විනාඩි 15 - 30</strong>
-                </div>
-              </div>
-              <div class="compare-fare-row">
-                <span class="compare-fare-option"><span id="expresswayMakumburaLabel">මාකුඹුර:</span> <strong class="fare-chip" id="expresswayMakumburaVal" style="color: #34d399;">රු. 1670</strong></span>
-                <span class="compare-fare-option"><span id="expresswayColomboLabel">කොළඹ:</span> <strong class="fare-chip" id="expresswayColomboVal" style="color: #34d399;">රු. 1850</strong></span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Critical Advice Ribbon -->
-          <div class="notice-box">
-            <i class="fas fa-exclamation-triangle"></i>
-            <div id="noticeText">
-              <strong>වැදගත් මගී උපදෙස:</strong> සාමාන්‍ය මාර්ගය ඔස්සේ පිටකොටුව දක්වාම ගමන්ගන්නා මගියෙක්ට සහ පිටකොටුවෙන් බස් රථයට ගොඩවෙන මගියෙක්ට <strong>මාර්ග අංක 03 පරණ පාර</strong> ඔස්සේ ධාවනය වන බස් රථයක් තෝරාගැනීමෙන් <strong>කාලයත් (පැය භාගයකට වඩා) මුදලත් (රු. 69.00)</strong> දෙකම ඉතිරි කර ගත හැකි වේ.
-            </div>
-          </div>
-        </div>
-      </section>
-
       <!-- Route Type Glass Tabs Navigation (All / Fares / Booking moved to Sidebar) -->
       <div class="glass-tabs-container">
         <div class="glass-tabs" role="group" aria-label="Bus route filters / බස් මාර්ග පෙරහන්">
           <button class="glass-tab-btn" data-tab="route03">
             <i class="fas fa-route"></i> <span id="tabRoute03Text">03 පරණ පාර</span>
-            <span class="tab-badge" data-tab-count="route03">0</span>
+            <span class="tab-badge" data-tab-count="route03">—</span>
           </button>
 
           <button class="glass-tab-btn" data-tab="route122">
             <i class="fas fa-road"></i> <span id="tabRoute122Text">122 අලුත් පාර</span>
-            <span class="tab-badge" data-tab-count="route122">0</span>
+            <span class="tab-badge" data-tab-count="route122">—</span>
           </button>
 
           <button class="glass-tab-btn" data-tab="expressway">
             <i class="fas fa-bolt"></i> <span id="tabExpresswayText">දක්ෂිණ අධිවේගී</span>
-            <span class="tab-badge" data-tab-count="expressway">0</span>
+            <span class="tab-badge" data-tab-count="expressway">—</span>
           </button>
 
           <button class="glass-tab-btn" data-tab="route69">
             <i class="fas fa-mountain"></i> <span id="tabRoute69Text">69 කෑගල්ල/මහනුවර/උතුර</span>
-            <span class="tab-badge" data-tab-count="route69">0</span>
+            <span class="tab-badge" data-tab-count="route69">—</span>
           </button>
 
           <button class="glass-tab-btn" data-tab="southern">
             <i class="fas fa-water"></i> <span id="tabSouthernText">දක්ෂිණ පුරවරය</span>
-            <span class="tab-badge" data-tab-count="southern">0</span>
+            <span class="tab-badge" data-tab-count="southern">—</span>
           </button>
 
           <button class="glass-tab-btn" data-tab="uvawellassa">
             <i class="fas fa-sun"></i> <span id="tabUvaText">ඌව වෙල්ලස්ස</span>
-            <span class="tab-badge" data-tab-count="uvawellassa">0</span>
+            <span class="tab-badge" data-tab-count="uvawellassa">—</span>
           </button>
 
           <button class="glass-tab-btn" data-tab="other">
             <i class="fas fa-compass"></i> <span id="tabOtherText">අනෙක් දුර ගමන්</span>
-            <span class="tab-badge" data-tab-count="other">0</span>
+            <span class="tab-badge" data-tab-count="other">—</span>
           </button>
         </div>
       </div>
@@ -410,6 +335,11 @@ $loggedUser = currentUser();
     <div class="direction-shortcut" id="directionShortcut">
       <label for="quickDirection" id="quickDirectionLabel"></label>
       <select id="quickDirection" class="glass-select"></select>
+      <div class="direction-segments" role="group" aria-label="Direction">
+        <button type="button" data-direction="all" data-copy="allDirections">සියල්ල</button>
+        <button type="button" data-direction="from_embilipitiya" data-copy="departures">පිටත්වීම්</button>
+        <button type="button" data-direction="to_embilipitiya" data-copy="towards">ඇඹිලිපිටියට</button>
+      </div>
     </div>
 
     <!-- Results Header with View Mode Switcher & Per-Page Selector -->
@@ -453,22 +383,14 @@ $loggedUser = currentUser();
     </main>
 
     <!-- Fares Explorer Section (Shown when Fares Tab is active) -->
+    <div class="advertisement-slot fares-ad-slot" data-ad-slot="fares_top"></div>
     <section id="faresSection" class="fares-panel" style="display: none;">
       <div class="fares-header">
         <h2 class="fares-title" id="faresSectionTitle">
           <i class="fas fa-coins" style="color: #fbbf24;"></i>
           <span id="faresSectionTitleText">2026 ජූලි 06 වාර්ෂික බස් ගාස්තු සංශෝධනය (Official Fares Hub)</span>
         </h2>
-        <div class="fares-toolbar fares-explorer-toolbar">
-          <select id="faresRouteFilter" class="glass-select">
-            <option value="all">සියලුම මාර්ග (All Routes)</option>
-          </select>
-          <div class="search-input-wrapper fares-search-wrapper">
-            <i class="fas fa-search search-icon"></i>
-            <input type="text" id="faresSearchInput" class="glass-input" placeholder="ගාස්තු ලැයිස්තුව සොයන්න (Search fares)...">
-            <div class="singlish-search-embed" id="faresSinglishSearchEmbed" aria-label="Singlish to Sinhala typing toggle"></div>
-          </div>
-        </div>
+
       </div>
 
       <!-- Quick Fare Calculator -->
@@ -488,20 +410,32 @@ $loggedUser = currentUser();
         <div class="calc-result-box">
           <div class="calc-result-item">
             <div class="label" id="calcNormalLabel">සාමාන්‍ය සේවා (Normal)</div>
-            <div class="amount" id="calcNormalFare" style="color: var(--theme-primary);">රු. 0.00</div>
+            <div class="amount" id="calcNormalFare" style="color: var(--theme-primary);">—</div>
           </div>
           <div class="calc-result-item">
             <div class="label" id="calcSemiLabel">අර්ධ සුඛෝපභෝගී (Semi-Luxury)</div>
-            <div class="amount" id="calcSemiFare" style="color: #fbbf24;">රු. 0.00</div>
+            <div class="amount" id="calcSemiFare" style="color: #fbbf24;">—</div>
           </div>
           <div class="calc-result-item">
             <div class="label" id="calcAcLabel">සුඛෝපභෝගී / අධිවේගී (A/C &amp; EX)</div>
-            <div class="amount" id="calcAcFare" style="color: #34d399;">රු. 0.00</div>
+            <div class="amount" id="calcAcFare" style="color: #34d399;">—</div>
           </div>
         </div>
       </div>
 
       <!-- Complete Paginated Fares Table (Read-only for Passengers) -->
+      <details class="fare-list-disclosure" id="fareListDisclosure" open>
+        <summary data-copy="fareList">සම්පූර්ණ ගාස්තු ලැයිස්තුව</summary>
+        <div class="fares-toolbar fares-explorer-toolbar">
+          <select id="faresRouteFilter" class="glass-select">
+            <option value="all">සියලුම මාර්ග (All Routes)</option>
+          </select>
+          <div class="search-input-wrapper fares-search-wrapper">
+            <i class="fas fa-search search-icon"></i>
+            <input type="text" id="faresSearchInput" class="glass-input" placeholder="ගාස්තු ලැයිස්තුව සොයන්න (Search fares)...">
+            <div class="singlish-search-embed" id="faresSinglishSearchEmbed" aria-label="Singlish to Sinhala typing toggle"></div>
+          </div>
+        </div>
       <div class="table-responsive">
         <table class="glass-table">
           <thead>
@@ -530,12 +464,117 @@ $loggedUser = currentUser();
         </label>
         <div id="faresPagination" class="pagination-container"></div>
       </div>
+      </details>
     </section>
 
+      <!-- Colombo Route Comparison -->
+      <section class="route-comparison-banner is-collapsed" id="routeComparisonBanner">
+        <div class="comparison-header comparison-toggle-bar">
+          <div class="comparison-title-group">
+            <div class="comparison-title" id="compTitle">
+              <i class="fas fa-balance-scale"></i>
+              <span id="compTitleText">කොළඹ දක්වා ගමන් මාර්ග සංසන්දනය</span>
+            </div>
+            <div class="comp-mini-summary">
+              <span class="mini-pill"><strong>03:</strong> <span id="compareMini03">—</span> (4h45m)</span>
+              <span class="mini-pill"><strong>122:</strong> <span id="compareMini122">—</span> (5h15m)</span>
+              <span class="mini-pill mini-pill-ex"><strong>EX:</strong> <span id="compareMiniEX">—</span> (2h15m • 215 km)</span>
+            </div>
+          </div>
+          <div class="comparison-actions">
+            <span class="tip-badge comp-hide-sm">
+              <i class="fas fa-piggy-bank"></i>
+              <span id="compTipBadgeText">කාලය සහ මුදල් ඉතිරි කර ගැනීමේ උපදෙස්</span>
+            </span>
+            <button type="button" class="glass-btn glass-btn-sm" id="compToggleBtn" aria-expanded="false" aria-controls="comparisonBody" onclick="toggleComparisonBanner(event)">
+              <span id="compToggleText" data-copy="compare">සසඳන්න</span> <i class="fas fa-chevron-down" id="compToggleIcon" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="comparison-collapsible-body" id="comparisonBody" hidden>
+          <div class="comparison-grid">
+            <!-- Route 03 Low-Level Road Card -->
+            <div class="compare-card highlight compare-card-budget">
+              <div class="compare-card-title">
+                <span style="color: var(--theme-primary);" id="route03TitleText">03 පරණ පාර (Low-Level Road)</span>
+                <span class="badge badge-normal" id="route03BadgeText" style="background: rgba(var(--theme-primary-rgb), 0.2); color: var(--theme-primary);">පරණ පාර</span>
+              </div>
+              <div class="compare-stats-row">
+                <div class="compare-stat-item">
+                  <span class="compare-stat-label"><i class="fas fa-route" aria-hidden="true"></i><span id="route03DistLabel">දුර ප්‍රමාණය</span></span>
+                  <strong id="route03DistVal">165 km</strong>
+                </div>
+                <div class="compare-stat-item">
+                  <span class="compare-stat-label"><i class="far fa-clock" aria-hidden="true"></i><span id="route03TimeLabel">සාමාන්‍ය ධාවන කාලය</span></span>
+                  <strong id="route03TimeVal">පැය 4 විනාඩි 45</strong>
+                </div>
+              </div>
+              <div class="compare-fare-row">
+                <span class="compare-fare-option"><span id="route03NormalLabel">සාමාන්‍ය:</span> <strong class="fare-chip" id="route03NormalVal">—</strong></span>
+                <span class="compare-fare-option"><span id="route03SemiLabel">අර්ධ සුඛෝපභෝගී:</span> <strong class="fare-chip" id="route03SemiVal" style="color: #fbbf24;">—</strong></span>
+              </div>
+            </div>
+
+            <!-- Route 122 High-Level Road Card -->
+            <div class="compare-card compare-card-highlevel">
+              <div class="compare-card-title">
+                <span style="color: #cbd5e1;" id="route122TitleText">122 අලුත් පාර (High-Level Road)</span>
+                <span class="badge badge-normal" id="route122BadgeText">හයිලෙවල් හරහා</span>
+              </div>
+              <div class="compare-stats-row">
+                <div class="compare-stat-item">
+                  <span class="compare-stat-label"><i class="fas fa-route" aria-hidden="true"></i><span id="route122DistLabel">දුර ප්‍රමාණය</span></span>
+                  <strong id="route122DistVal">175 km</strong>
+                </div>
+                <div class="compare-stat-item">
+                  <span class="compare-stat-label"><i class="far fa-clock" aria-hidden="true"></i><span id="route122TimeLabel">සාමාන්‍ය ධාවන කාලය</span></span>
+                  <strong id="route122TimeVal">පැය 5 විනාඩි 15</strong>
+                </div>
+              </div>
+              <div class="compare-fare-row">
+                <span class="compare-fare-option"><span id="route122NormalLabel">සාමාන්‍ය:</span> <strong class="fare-chip" id="route122NormalVal">—</strong></span>
+                <span class="compare-fare-option"><span id="route122SemiLabel">අර්ධ සුඛෝපභෝගී:</span> <strong class="fare-chip" id="route122SemiVal" style="color: #fbbf24;">—</strong></span>
+              </div>
+            </div>
+
+            <!-- Expressway Card -->
+            <div class="compare-card compare-card-expressway">
+              <div class="compare-card-title">
+                <span style="color: #34d399;" id="expresswayTitleText">දක්ෂිණ අධිවේගී (Expressway)</span>
+                <span class="badge badge-expressway" id="expresswayBadgeText">අධිවේගී</span>
+              </div>
+              <div class="compare-access-route"><i class="fas fa-location-dot" aria-hidden="true"></i><span id="expresswayAccessLabel">ප්‍රවේශය</span><strong id="expresswayAccessVal">බරවකුඹුක හරහා</strong></div>
+              <div class="compare-stats-row">
+                <div class="compare-stat-item">
+                  <span class="compare-stat-label"><i class="fas fa-route" aria-hidden="true"></i><span id="expresswayDistLabel">දුර ප්‍රමාණය</span></span>
+                  <strong id="expresswayDistVal">215 km</strong>
+                </div>
+                <div class="compare-stat-item">
+                  <span class="compare-stat-label"><i class="far fa-clock" aria-hidden="true"></i><span id="expresswayTimeLabel">සාමාන්‍ය ධාවන කාලය</span></span>
+                  <strong id="expresswayTimeVal">පැය 2 විනාඩි 15 - 30</strong>
+                </div>
+              </div>
+              <div class="compare-fare-row">
+                <span class="compare-fare-option"><span id="expresswayMakumburaLabel">මාකුඹුර:</span> <strong class="fare-chip" id="expresswayMakumburaVal" style="color: #34d399;">—</strong></span>
+                <span class="compare-fare-option"><span id="expresswayColomboLabel">කොළඹ:</span> <strong class="fare-chip" id="expresswayColomboVal" style="color: #34d399;">—</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Critical Advice Ribbon -->
+          <div class="notice-box">
+            <i class="fas fa-exclamation-triangle"></i>
+            <div id="noticeText"><strong>ගමන් සැලසුම් කිරීමේදී</strong><span>ගාස්තු සුරැකි ගාස්තු වාර්තාවලින් පෙන්වයි. ගමන් කාලය සහ දුර ආසන්න අගයන් වේ.</span></div>
+          </div>
+        </div>
+      </section>
+
+    <div class="advertisement-slot" data-ad-slot="footer"></div>
     <!-- Footer -->
     <footer class="app-footer">
-      <p id="footerLine1">ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ නිල බස් රථ කාලසටහන සහ ගාස්තු පද්ධතිය • SLTB &amp; NTC Synchronized</p>
-      <p style="margin-top: 0.35rem; font-size: 0.78rem;" id="footerLine2">ලංගම ආසන වෙන්කිරීම සඳහා: <a href="http://sltb.eseat.lk" target="_blank" rel="noopener">sltb.eseat.lk</a> (අමතර ගාස්තුව රු. 110.00) • ජයමිණි ආසන වෙන්කිරීම: <a href="http://jayamini.com" target="_blank" rel="noopener">jayamini.com</a></p>
+      <p id="footerLine1">ඇඹිලිපිටිය මධ්‍යම බස් නැවතුම්පොළ · නියමිත බස් කාලසටහන් සහ ගාස්තු</p>
+      <p style="margin-top: 0.35rem; font-size: 0.78rem;">Developed By <a href="https://csbd.lk" target="_blank" rel="noopener">CSB DEVELOPMENTS</a></p>
     </footer>
 
     </div><!-- /.app-container -->
@@ -544,6 +583,7 @@ $loggedUser = currentUser();
 
   <!-- Search Filters Popup Modal -->
   <div class="modal-overlay" id="filterModal">
+    <input type="hidden" id="filterRouteExact">
     <div class="glass-modal filter-popup-modal">
       <div class="modal-header">
         <h3 class="modal-title" id="filterModalTitle">
@@ -572,7 +612,7 @@ $loggedUser = currentUser();
             <select id="directionFilterSelect" class="glass-select" data-dialog-initial-focus>
               <option value="all">සියලුම දිශාවන් (All Directions)</option>
               <option value="from_embilipitiya">ඇඹිලිපිටියෙන් පිටත්වීම් (From Embilipitiya)</option>
-              <option value="to_embilipitiya">ඇඹිලිපිටිය දෙසට / පැමිණීම් (To Embilipitiya)</option>
+              <option value="to_embilipitiya">ඇඹිලිපිටිය දෙසට (To Embilipitiya)</option>
             </select>
           </div>
 
@@ -622,9 +662,10 @@ $loggedUser = currentUser();
 
   <!-- Mobile PWA Sticky Bottom Navigation -->
   <nav class="mobile-bottom-nav" aria-label="Mobile Quick Navigation">
-    <button type="button" class="mob-nav-btn active" data-mob-tab="all" onclick="mobileNavSelect('all')">
+    <button type="button" class="mob-nav-btn active" data-home-nav onclick="goHome()"><i class="fas fa-house" aria-hidden="true"></i><span data-copy="home">මුල් පිටුව</span></button>
+    <button type="button" class="mob-nav-btn" data-mob-tab="buses" onclick="mobileNavSelect('buses')">
       <i class="fas fa-layer-group"></i>
-      <span id="mobAllText">සියල්ල</span>
+      <span id="mobAllText" data-copy="buses">බස් රථ</span>
     </button>
     <button type="button" class="mob-nav-btn" data-mob-tab="fares" onclick="mobileNavSelect('fares')">
       <i class="fas fa-coins"></i>
@@ -658,15 +699,22 @@ $loggedUser = currentUser();
     <button class="glass-btn glass-btn-primary" type="button" data-update-apply>Update now</button>
     <button class="glass-btn" type="button" data-update-dismiss aria-label="Dismiss app update">×</button>
   </aside>
+  <dialog id="tripDialog" class="trip-dialog" aria-labelledby="tripDialogTitle">
+    <div class="trip-dialog-header"><div><span data-copy="scheduledTrip">නියමිත ගමන</span><h2 id="tripDialogTitle" data-copy="tripDetails">ගමන් විස්තර</h2></div><button type="button" class="trip-dialog-close" aria-label="Close">×</button></div>
+    <div id="tripDialogContent"></div>
+    <div class="trip-dialog-actions"><button type="button" class="glass-btn" id="tripFavourite"><i class="far fa-star" aria-hidden="true"></i><span></span></button><button type="button" class="glass-btn" id="routeFavourite"><i class="far fa-bookmark" aria-hidden="true"></i><span></span></button><button type="button" class="glass-btn glass-btn-primary" id="tripShare"><i class="fas fa-share-nodes" aria-hidden="true"></i><span data-copy="share">බෙදාගන්න</span></button></div>
+  </dialog>
   <!-- Toast Notification Container -->
   <div class="toast-container" id="toastContainer" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Scripts -->
   <script>window.SINGLISH_NO_AUTO_INIT = true;</script>
   <script src="assets/vendor/singlish-to-sinhala-1.3.5/singlish-to-sinhala.min.js"></script>
-  <script src="translations.js?v=ui56"></script>
-  <script src="dropdowns.js?v=ui56"></script>
-  <script src="app.js?v=ui56"></script>
-  <script src="interface.js?v=ui56"></script>
+  <script src="translations.js?v=ui66"></script>
+  <script src="dropdowns.js?v=ui66"></script>
+  <script src="app.js?v=ui68"></script>
+  <script src="interface.js?v=ui66"></script>
+  <script src="revamp.js?v=18"></script>
+  <script src="platform-public.js?v=1"></script>
 </body>
 </html>
